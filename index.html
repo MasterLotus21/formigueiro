@@ -2338,19 +2338,7 @@ function buildPista(est){
       for(const s of [-1,1]) for(let q=0;q<2;q++) oval(g,p[0]+nx*s*(6+q*2)+Math.cos(t)*(q*5+s*2),p[1]+ny*s*(6+q*2)+Math.sin(t)*(q*5+s*2),2,1.1,'rgba(45,25,10,.42)',t+s*.5); } }
   /* rachaduras */
   for(let i=0;i<70;i++){ let [x,y]=noAnel(20,L-20), a=rnd(0,TAU); g.strokeStyle='rgba(40,22,8,.4)'; g.lineWidth=rnd(.6,1.4); g.beginPath(); g.moveTo(x,y); for(let k=0;k<5;k++){ a+=rnd(-.8,.8); x+=Math.cos(a)*9; y+=Math.sin(a)*7; g.lineTo(x,y); } g.stroke(); }
-  /* poças de lama */
-  for(const [a,d,r] of [[.55,80,46],[2.5,165,58],[3.9,70,38],[5.3,150,50]]){ const [x,y]=bordaPista(d,a);
-    for(const [m,cor] of [[1.35,'rgba(60,38,18,.45)'],[1,'#4a3420'],[.72,est===3?'#aebfc6':'#62604a']]){ g.fillStyle=cor; g.beginPath(); for(let i=0;i<=40;i++){ const b=i/40*TAU, k=1+.2*Math.sin(b*3+a)+.12*Math.sin(b*5+d); g.lineTo(x+Math.cos(b)*r*m*k,y+Math.sin(b)*r*.55*m*k); } g.fill(); }
-    for(let i=0;i<14;i++) grain(g,x+rnd(-r,r)*1.3,y+rnd(-r,r)*.75,rnd(1.5,4),SOIL.own[ri(0,5)],rnd(.7,1));
-    oval(g,x-r*.2,y-r*.1,r*.32,r*.06,'rgba(225,240,245,.55)',-.2); }
-  for(let i=0;i<90;i++){ const [x,y]=noAnel(10,L-10); folhaSeca(x,y,rnd(5,11)); }
-  for(let i=0;i<45;i++){ const [x,y]=noAnel(8,L-8); stone(g,x,y,rnd(2.5,6)); }
   g.restore();
-  /* raízes atravessando */
-  for(const [a,d0,d1] of [[1.05,-20,105],[2.15,L+20,130],[4.45,-25,95],[5.9,L+25,150]]){
-    const p=bordaPista(d0,a), q=bordaPista(d1,a+.05); galho(g,p[0],p[1],q[0],q[1],13);
-    for(let i=0;i<3;i++){ const k=rnd(.3,.85), x=p[0]+(q[0]-p[0])*k, y=p[1]+(q[1]-p[1])*k; galho(g,x,y,x+rnd(-32,32),y+rnd(-32,32),4); } }
-
   /* largada e chegada feita de pedrinhas claras e escuras */
   for(let i=0;i<3;i++) for(let j=0;j<12;j++){ const x=-20+i*20, y=ry-L+10+j*20, claro=(i+j)%2===0;
     oval(g,x+2,y+3,10,9,'rgba(20,10,3,.4)'); oval(g,x,y,9.5,8.6,claro?'#e9dfc6':'#2e2218',rnd(0,3)); oval(g,x-3,y-3,3.4,2.4,claro?'rgba(255,255,255,.7)':'rgba(255,225,190,.22)'); }
@@ -2362,7 +2350,7 @@ function buildPista(est){
   for(let i=0;i<700;i++){ const [x,y]=dentro(), r=rnd(16,48); oval(g,x,y,r,r*.65,[F[1],F[0],'#3b2a17',F[2]][ri(0,3)].concat('8c'),rnd(0,3)); }
   for(let i=0;i<3200;i++){ const [x,y]=dentro(); line2(g,F[ri(1,3)],rnd(.8,1.6),x,y,x+rnd(-5,5),y-rnd(5,13)); }
   /* lagoa com vitórias-régias */
-  const lx=-350, ly=45;
+  const lx=-395, ly=20;
   for(const [m,cor] of [[1.2,'#54402a'],[1.08,'#8b744d'],[1,est===3?'#9db8c6':'#2c5f66'],[.72,est===3?'#c4d8e2':'#1f4a55']]){ g.fillStyle=cor; g.beginPath(); for(let i=0;i<=60;i++){ const a=i/60*TAU, k=1+.09*Math.sin(a*3+1)+.05*Math.sin(a*7); g.lineTo(lx+Math.cos(a)*170*m*k,ly+Math.sin(a)*105*m*k); } g.fill(); }
   for(let i=0;i<22;i++){ const x=lx+rnd(-130,110), y=ly+rnd(-70,70); line2(g,'rgba(220,245,255,.35)',1.4,x,y,x+rnd(10,30),y); }
   for(let i=0;i<7;i++){ const x=lx+rnd(-105,105), y=ly+rnd(-55,55), r=rnd(13,23), a=rnd(0,TAU); oval(g,x+4,y+5,r,r*.66,'rgba(5,20,20,.4)'); g.fillStyle=F[2]; g.beginPath(); g.moveTo(x,y); g.ellipse(x,y,r,r*.66,0,a,a+5.7); g.fill();
@@ -2379,13 +2367,25 @@ function buildPista(est){
   for(let i=0;i<46;i++){ const [x,y]=dentro(); if(((x-lx)/210)**2+((y-ly)/140)**2<1||Math.abs(x)<230&&y<0) continue; i%5===0?cogumelo(x,y,rnd(8,15)):i%5===1?stone(g,x,y,rnd(8,20)):folhagem(g,x,y,rnd(18,34),est); }
   g.restore();
 
+  /* pit stop: seis boxes no miolo */
+  g.fillStyle='rgba(15,8,2,.4)'; g.fillRect(-184,138,384,128);
+  g.fillStyle='#6d6a66'; g.fillRect(-192,130,384,128);
+  for(let i=0;i<6;i++){ const x=-186+i*62;
+    g.fillStyle=i%2?'#8b8781':'#7d7973'; g.fillRect(x,156,62,98);
+    g.strokeStyle='#f4d03f'; g.lineWidth=3; g.strokeRect(x+4,160,54,90);
+    g.fillStyle=CORREDORAS[i].cor; g.fillRect(x+4,160,54,9);
+    oval(g,x+14,242,7,7,'#2b1807'); oval(g,x+14,242,3,3,'#9a9a9a'); oval(g,x+48,242,5,7,'#38bdf8'); }
+  for(let i=0;i<32;i++){ g.fillStyle=i%2?'#111':'#f5f5f5'; g.fillRect(-192+i*12,254,12,6); }
+  g.fillStyle='#c0392b'; g.fillRect(-200,122,400,34); g.fillStyle='#f5ead0'; for(let i=0;i<20;i+=2) g.fillRect(-200+i*20,148,20,8);
+  g.fillStyle='#fff'; g.font='900 22px Georgia,serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('🔧 PIT STOP 🔧',0,136); g.textBaseline='alphabetic';
+
   /* bordas selvagens: pedras, galhos, moitas e capim */
   for(const [d,n] of [[-14,150],[L+8,110]]) for(let i=0;i<n;i++){
     const a=i/n*TAU+rnd(-.012,.012); if(Math.abs(a-1.5708)<.07) continue;
     const [x,y]=bordaPista(d+rnd(-8,8),a), sorte=i%7;
     if(sorte===0) folhagem(g,x,y,rnd(20,32),est);
     else if(sorte===1||sorte===4) capim(g,x,y+8,rnd(22,40),est);
-    else if(sorte===2){ const t=tang(a); galho(g,x-Math.cos(t)*26,y-Math.sin(t)*26,x+Math.cos(t)*26,y+Math.sin(t)*26,rnd(6,10)); }
+    else if(sorte===2) capim(g,x,y+8,rnd(18,30),est);
     else if(sorte===6&&i%3===0) cogumelo(x,y,rnd(8,13));
     else { stone(g,x,y,rnd(10,19)); stone(g,x+rnd(-18,18),y+rnd(-10,14),rnd(4,8)); }
     if(Math.random()<.5) capim(g,x+rnd(-16,16),y+rnd(0,18),rnd(10,20),est); }
@@ -2418,10 +2418,10 @@ function novaLargada(){
   CORREDORAS.forEach((c,i)=>Object.assign(c,{p:0,v:0,d:raias[i],alvo:raias[i],pensa:rnd(.3,1),folego:1,top:rnd(285,330),gas:rnd(.8,1.2),esperta:rnd(.5,1),tropeco:0,arranque:false,pos:0}));
 }
 /* anda suave até um ponto (usado fora da corrida) */
-function caminhar(c,x,y,dt){
+function caminhar(c,x,y,dt,vel){
   const dx=x-c.x, dy=y-c.y, h=Math.hypot(dx,dy);
   if(h<3){ c.v=0; return true; }
-  const k=Math.min(h,110*dt); c.x+=dx/h*k; c.y+=dy/h*k; c.ang=Math.atan2(dy,dx); c.v=110; return false;
+  const k=Math.min(h,(vel||170)*dt); c.x+=dx/h*k; c.y+=dy/h*k; c.ang=Math.atan2(dy,dx); c.v=vel||170; return false;
 }
 /* a cabeça de cada formiga: escolhe raia, ultrapassa, poupa fôlego e dá o arranque */
 function pensar(c,dt){
@@ -2448,10 +2448,10 @@ function atualizarCorrida(t){
   const C=corrida, dt=clamp(t-C.t,0,.05); C.t=t; if(!dt) return;
   C.tempo-=dt;
   if(C.fase==='descanso'){
-    CORREDORAS.forEach(c=>{ caminhar(c,150-c.i*62,PISTA.ry-205,dt); });
+    CORREDORAS.forEach(c=>{ c.box=caminhar(c,-155+c.i*62,208,dt); if(c.box){ c.ang=1.5708; c.folego=1; } });
     if(C.tempo<=0) novaLargada();
   } else if(C.fase==='largada'){
-    CORREDORAS.forEach(c=>{ const p=bordaPista(c.d,1.5708); if(caminhar(c,p[0]+45,p[1],dt)) c.ang=3.1416; });
+    CORREDORAS.forEach(c=>{ c.box=false; const p=bordaPista(c.d,1.5708); if(caminhar(c,p[0]+45,p[1],dt,190)) c.ang=3.1416; });
     if(C.tempo<=0){ C.fase='corrida'; C.tempo=0; CORREDORAS.forEach(c=>c.v=90); blip(880,.3,'square',.08,1.3); }
   } else {
     for(const c of CORREDORAS){
@@ -2463,7 +2463,7 @@ function atualizarCorrida(t){
       c.x+=dx*Math.min(1,dt*14); c.y+=dy*Math.min(1,dt*14);
       if(!c.pos&&c.p>=META){ C.chegada.push(c); c.pos=C.chegada.length; }
     }
-    if(C.chegada.length===CORREDORAS.length&&CORREDORAS.every(c=>c.v<20)){ C.fase='descanso'; C.tempo=14; }
+    if(C.chegada.length===CORREDORAS.length&&CORREDORAS.every(c=>c.v<20)){ C.fase='descanso'; C.tempo=15; }
   }
   for(const c of CORREDORAS) c.ph+=dt*c.v*.09;
 }
@@ -2480,12 +2480,12 @@ function drawCorredoras(t,ve){
     ctx.font='bold 12px ui-sans-serif'; ctx.fillStyle='rgba(20,8,2,.75)'; rr(px-30,py-48,60,16,7); ctx.fill(); ctx.fillStyle='#ffd9a0'; ctx.fillText(c.nome,px,py-40);
     ctx.font='15px sans-serif';
     if(c.pos===1) ctx.fillText('🏆',px,py-64);
-    else if(C.fase==='descanso') ctx.fillText(['💤','💧','😮‍💨'][c.i%3],px+22,py-24-Math.sin(t*2+c.i)*4);
+    else if(C.fase==='descanso'&&c.box) ctx.fillText(['💤','💧','🔧','🍯'][(c.i+Math.floor(t/3))%4],px+22,py-24-Math.sin(t*2+c.i)*4);
     else if(c.tropeco>0) ctx.fillText('💫',px,py-64);
   }
   /* placar no meio da pista */
   const ordem=CORREDORAS.slice().sort((a,b)=>(a.pos||9)-(b.pos||9)||b.p-a.p), lider=ordem[0];
-  const titulo=C.fase==='largada'?(C.tempo>1?'Largada em '+Math.ceil(C.tempo-1):'JÁ!'):C.fase==='corrida'?(C.chegada.length?'🏆 '+C.chegada[0].nome+' venceu!':'Volta '+Math.min(VOLTAS,1+Math.floor(lider.p/6.2832))+' de '+VOLTAS):'Descanso: '+Math.ceil(C.tempo)+'s';
+  const titulo=C.fase==='largada'?(C.tempo>1?'Largada em '+Math.ceil(C.tempo-1):'JÁ!'):C.fase==='corrida'?(C.chegada.length?'🏆 '+C.chegada[0].nome+' venceu!':'Volta '+Math.min(VOLTAS,1+Math.floor(lider.p/6.2832))+' de '+VOLTAS):'Pit stop: '+Math.ceil(C.tempo)+'s';
   const bx=X, by=Y-262;
   ctx.fillStyle='rgba(30,16,6,.85)'; rr(bx-110,by,220,104,10); ctx.fill();
   ctx.font='bold 14px ui-sans-serif'; ctx.fillStyle='#ffd56a'; ctx.fillText(titulo,bx,by+14);
@@ -4025,6 +4025,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'4.1',itens:['🔧 Pit stop: as formigas entram, descansam e saem para correr.','🧹 Pista limpa, sem galhos, pedras ou poças.']},
   {v:'4.0',itens:['🏁 Novo botão no canto para seguir as formigas de corrida.']},
   {v:'3.9',itens:['🔥 Formigas de fogo disputam corridas de 2 voltas, com raias, ultrapassagens e arranque.','🏆 Placar, vencedora, descanso e nova largada.']},
   {v:'3.8',itens:['🏟️ Arquibancadas curvas, com degraus, toldos listrados e bandeirinhas.','💬 A torcida conversa, torce, faz ola e interage.','🗣️ Mais frases no jogo.']},
