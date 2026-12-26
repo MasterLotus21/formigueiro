@@ -2058,7 +2058,7 @@ function drawAnt(a){
   if(a.role==='dragon'){ drawLibelula(a); return; }
   if(a.role==='beetle'){ drawBesouroAliado(a); return; }
   const r=a.merc==='ant'?'rival':a.role, sz=ASIZE[r]||1, sc=ANT*sz*(1+nivelDe(a.role)*.02)*(a.enter>0?.7+a.enter*.4:1), k0=a.luta?bote(a):0, ph=(a.ph||0)+(a.luta?S.t*16:0);
-  const c=a.hit>0?'#ff4a3d':BODY[r]||'#5a3018';
+  const c=a.hit>0?'#ff4a3d':a.cor||BODY[r]||'#5a3018';
   if(S.rage>0&&r!=='rival'){ oval(ctx,a.x,a.y,17*sz,17*sz,'rgba(255,90,20,'+(.2+.1*Math.sin(S.t*12))+')'); }
   ctx.save(); ctx.globalAlpha=a.enter>0?clamp(a.enter/.7,0,1):1;
   ctx.translate(a.x+Math.cos(a.ang||0)*k0*6,a.y+Math.sin(a.ang||0)*k0*6); ctx.rotate((a.ang||0)+(a.luta?Math.sin(S.t*21+a.fase)*.14:0)); ctx.scale(sc,sc); ctx.lineCap='round'; ctx.lineJoin='round';
@@ -2251,22 +2251,21 @@ function desenharArquibancada(g,a0,a1,cor){
 }
 /* conversas da torcida: cada linha é uma fala, alternando entre vizinhos */
 const PAPO_TORCIDA=[
- ['Em quem tu apostou? 🤔','No besouro, né! 🪲','Perdeu a semente, hein 😂'],
+ ['Em quem tu apostou? 🤔','Na Pimenta, né! 🌶️','Perdeu a semente, hein 😂'],
  ['Me passa a pipoca! 🍿','É pipoca ou ovo de pulga? 🤨','Come e não pergunta! 😆'],
  ['Sai da frente, cabeçudo! 🙄','Senta mais alto, ué! 🪜'],
  ['Faz a ola comigo? 🙌','Com quantas mãos? 🤭','Todas! 🎉'],
- ['O grilo tá voando hoje! 🦗','Isso é pulo, não vale! 😤','Chama o juiz! 📢'],
+ ['A Brasa tá voando hoje! 🔥','Isso é foguete, não vale! 🚀','Chama o juiz! 📢'],
  ['Que lugar lindo, né? 🌅','Mais lindo é do teu lado 🥰','Ai, para! 🙈'],
  ['Quem é o juiz? 🧐','Um caracol 🐌','Então sai o resultado em abril 😂'],
  ['Vendi minha folha pra vir 🍃','E vai dormir onde? 😳','No ombro do amigo! 🤗'],
  ['Olha a câmera! 📸','Faz pose de ferrão! 😎'],
- ['O louva-a-deus tá rezando 🙏','Pra não tropeçar! 🤣'],
+ ['A Faísca tá rezando 🙏','Pra não tropeçar! 🤣'],
  ['Segura meu suco de orvalho 🧃','Glup! Segurei 😋','Devolve, ladrão! 😡'],
  ['É minha primeira corrida! 🤩','Então grita comigo!','VAAAAI! 📣'],
- ['Trouxe minha sogra 👵','Coragem maior que a do piloto! 😅'],
- ['Tá sentindo esse cheiro? 👃','Não fui eu! 😇','Foi o besouro... 💨']];
-const GRITOS=['Vai, {n}! 📣','Corre, {n}, corre! 🔥','{n} é o campeão! 🏆','Acelera, {n}! 💨','Passa todo mundo, {n}! 🚀','{n}, eu te amo! 😍','Olha a poeira do {n}! 🌪️','Não olha pra trás, {n}! 👀'];
-const APELIDOS={ant:'Formigão',beetle:'Besourão',grilo:'Grilo',ant2:'Ferrão',louva:'Louva'};
+ ['Trouxe minha sogra 👵','Coragem maior que a das corredoras! 😅'],
+ ['Tá sentindo esse cheiro? 👃','Não fui eu! 😇','É fumaça de formiga de fogo 💨']];
+const GRITOS=['Vai, {n}! 📣','Corre, {n}, corre! 🔥','{n} é campeã! 🏆','Acelera, {n}! 💨','Passa todo mundo, {n}! 🚀','{n}, eu te amo! 😍','Olha a poeira do {n}! 🌪️','Não olha pra trás, {n}! 👀'];
 const torcida={falas:[],conversa:0,grito:0,t:0};
 function falarTorcida(t,corredoras,ve){
   const T=torcida;
@@ -2282,7 +2281,7 @@ function falarTorcida(t,corredoras,ve){
   if(t>=T.grito){
     T.grito=t+1.5;
     for(const c of corredoras){ const a=todos.find(o=>longe(o)&&Math.hypot(o.x-c.x,o.y-c.y)<170);
-      if(a){ T.falas.push({a,txt:tira(GRITOS).replace('{n}',APELIDOS[c.tipo]),ini:t,grito:1}); break; } }
+      if(a){ T.falas.push({a,txt:tira(GRITOS).replace('{n}',c.nome),ini:t,grito:1}); break; } }
   }
 }
 function drawFalasTorcida(t){
@@ -2403,7 +2402,92 @@ function buildPista(est){
   return {c,est};
 }
 /* corredoras que dão voltas na pista */
-const CORREDORAS=[['ant',34,.115,0],['beetle',86,.098,1.4],['grilo',140,.128,2.7],['ant2',198,.105,4.1],['louva',112,.088,5.3]];
+/* corrida das formigas de fogo: largada, corrida, descanso e tudo de novo */
+const VOLTAS=2, META=VOLTAS*6.2832;
+const CORREDORAS=[['Brasa','#d9361a'],['Faísca','#f26b1d'],['Pimenta','#b81212'],['Labareda','#e84a0c'],['Tição','#8f1f10'],['Fagulha','#f08a12']]
+  .map(([nome,cor],i)=>({nome,cor,i,p:0,d:30+i*34,x:0,y:PISTA.ry-60,ang:3.1416,v:0,ph:i}));
+const corrida={fase:'descanso',tempo:3,t:0,chegada:[],num:0};
+function novaLargada(){
+  corrida.fase='largada'; corrida.tempo=4; corrida.chegada=[]; corrida.num++;
+  const raias=CORREDORAS.map((c,i)=>30+i*34).sort(()=>Math.random()-.5);
+  CORREDORAS.forEach((c,i)=>Object.assign(c,{p:0,v:0,d:raias[i],alvo:raias[i],pensa:rnd(.3,1),folego:1,top:rnd(285,330),gas:rnd(.8,1.2),esperta:rnd(.5,1),tropeco:0,arranque:false,pos:0}));
+}
+/* anda suave até um ponto (usado fora da corrida) */
+function caminhar(c,x,y,dt){
+  const dx=x-c.x, dy=y-c.y, h=Math.hypot(dx,dy);
+  if(h<3){ c.v=0; return true; }
+  const k=Math.min(h,110*dt); c.x+=dx/h*k; c.y+=dy/h*k; c.ang=Math.atan2(dy,dx); c.v=110; return false;
+}
+/* a cabeça de cada formiga: escolhe raia, ultrapassa, poupa fôlego e dá o arranque */
+function pensar(c,dt){
+  const frente=d=>CORREDORAS.find(o=>o!==c&&!o.pos&&o.p>c.p&&(o.p-c.p)*600<95&&Math.abs(o.d-d)<28);
+  const ocupada=d=>CORREDORAS.some(o=>o!==c&&!o.pos&&Math.abs(o.p-c.p)*600<60&&Math.abs(o.d-d)<28);
+  c.pensa-=dt;
+  if(c.pensa<=0){
+    c.pensa=rnd(.25,.6)/c.esperta;
+    const dentro=Math.min(215,c.d+34), fora=Math.max(25,c.d-34);
+    if(frente(c.d)) c.alvo=!ocupada(dentro)&&!frente(dentro)?dentro:!ocupada(fora)?fora:c.d;
+    else if(c.d<200&&!ocupada(dentro)) c.alvo=dentro; /* por dentro o caminho é mais curto */
+    if(!c.arranque&&c.p>META*(1-.3*c.folego)) c.arranque=true;
+    if(c.tropeco<=0&&Math.random()<.012) c.tropeco=.7;
+  }
+  const atras=CORREDORAS.filter(o=>o.p>c.p).length/5;
+  let quer=c.top*(c.arranque&&c.folego>.08?1.17:.93+atras*.07)*(.8+.2*Math.min(1,c.folego*3));
+  const o=frente(c.d); if(o) quer=Math.min(quer,o.v*.99);
+  if(c.tropeco>0){ c.tropeco-=dt; quer*=.45; }
+  c.folego=Math.max(0,c.folego-dt*(c.arranque?.08:o?.008:.022)*c.gas);
+  c.v+=(quer-c.v)*Math.min(1,dt*2);
+  c.d+=clamp(c.alvo-c.d,-60*dt,60*dt);
+}
+function atualizarCorrida(t){
+  const C=corrida, dt=clamp(t-C.t,0,.05); C.t=t; if(!dt) return;
+  C.tempo-=dt;
+  if(C.fase==='descanso'){
+    CORREDORAS.forEach(c=>{ caminhar(c,150-c.i*62,PISTA.ry-205,dt); });
+    if(C.tempo<=0) novaLargada();
+  } else if(C.fase==='largada'){
+    CORREDORAS.forEach(c=>{ const p=bordaPista(c.d,1.5708); if(caminhar(c,p[0]+45,p[1],dt)) c.ang=3.1416; });
+    if(C.tempo<=0){ C.fase='corrida'; C.tempo=0; CORREDORAS.forEach(c=>c.v=90); blip(880,.3,'square',.08,1.3); }
+  } else {
+    for(const c of CORREDORAS){
+      if(c.pos){ c.v=Math.max(0,c.v-170*dt); } else pensar(c,dt);
+      const a=1.5708+c.p, passo=c.v*dt/Math.max(150,Math.hypot((PISTA.rx-c.d)*Math.sin(a),(PISTA.ry-c.d)*Math.cos(a)));
+      c.p+=passo;
+      const p=bordaPista(c.d,a+passo), dx=p[0]-c.x, dy=p[1]-c.y;
+      if(Math.hypot(dx,dy)>.3) c.ang=Math.atan2(dy,dx);
+      c.x+=dx*Math.min(1,dt*14); c.y+=dy*Math.min(1,dt*14);
+      if(!c.pos&&c.p>=META){ C.chegada.push(c); c.pos=C.chegada.length; }
+    }
+    if(C.chegada.length===CORREDORAS.length&&CORREDORAS.every(c=>c.v<20)){ C.fase='descanso'; C.tempo=14; }
+  }
+  for(const c of CORREDORAS) c.ph+=dt*c.v*.09;
+}
+function drawCorredoras(t,ve){
+  const C=corrida, X=PISTA.x, Y=PISTA.y;
+  ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(const c of CORREDORAS){
+    const px=X+c.x, py=Y+c.y; if(!ve(px,py)) continue;
+    if(C.fase==='corrida'&&c.v>60) for(let i=0;i<6;i++){ const o=(t*3+i*.17)%1, q=20+i*(c.arranque?10:6); oval(ctx,px-Math.cos(c.ang)*q+Math.sin(i*7+t*9)*4,py-Math.sin(c.ang)*q+Math.cos(i*5+t*8)*4,3+o*5,2+o*4,(c.arranque&&i<4?'rgba(255,150,30,':'rgba(205,170,120,')+(.55*(1-o))+')'); }
+    oval(ctx,px,py,30,20,'rgba(255,110,20,'+(.16+.05*Math.sin(t*9+c.i))+')');
+    ctx.save(); ctx.translate(px,py); ctx.scale(2.4,2.4);
+    drawAnt({x:0,y:0,ang:c.ang,ph:c.ph,role:'soldier',cor:c.cor,hp:1,max:1,hit:0,enter:0});
+    ctx.restore();
+    ctx.font='bold 12px ui-sans-serif'; ctx.fillStyle='rgba(20,8,2,.75)'; rr(px-30,py-48,60,16,7); ctx.fill(); ctx.fillStyle='#ffd9a0'; ctx.fillText(c.nome,px,py-40);
+    ctx.font='15px sans-serif';
+    if(c.pos===1) ctx.fillText('🏆',px,py-64);
+    else if(C.fase==='descanso') ctx.fillText(['💤','💧','😮‍💨'][c.i%3],px+22,py-24-Math.sin(t*2+c.i)*4);
+    else if(c.tropeco>0) ctx.fillText('💫',px,py-64);
+  }
+  /* placar no meio da pista */
+  const ordem=CORREDORAS.slice().sort((a,b)=>(a.pos||9)-(b.pos||9)||b.p-a.p), lider=ordem[0];
+  const titulo=C.fase==='largada'?(C.tempo>1?'Largada em '+Math.ceil(C.tempo-1):'JÁ!'):C.fase==='corrida'?(C.chegada.length?'🏆 '+C.chegada[0].nome+' venceu!':'Volta '+Math.min(VOLTAS,1+Math.floor(lider.p/6.2832))+' de '+VOLTAS):'Descanso: '+Math.ceil(C.tempo)+'s';
+  const bx=X, by=Y-262;
+  ctx.fillStyle='rgba(30,16,6,.85)'; rr(bx-110,by,220,104,10); ctx.fill();
+  ctx.font='bold 14px ui-sans-serif'; ctx.fillStyle='#ffd56a'; ctx.fillText(titulo,bx,by+14);
+  ctx.font='bold 12px ui-sans-serif'; ctx.fillStyle='#fff';
+  if(C.num) ordem.forEach((c,i)=>ctx.fillText((i+1)+'º '+c.nome,bx+(i<3?-52:52),by+40+(i%3)*22));
+  ctx.restore();
+}
 function drawPista(){
   const {x,y,rx,ry}=PISTA, L=PL.L;
   if(S.cam.x+W/Z<x-PL.cx||S.cam.x>x+PL.cx||S.cam.y+VH/Z<y-PL.cy||S.cam.y>y+PL.h-PL.cy) return;
@@ -2414,7 +2498,8 @@ function drawPista(){
   for(let i=0;i<3;i++){ const k=(t*.35+i/3)%1; ctx.strokeStyle='rgba(220,245,255,'+(.45*(1-k))+')'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.ellipse(x-390+i*45,y+30+i*20,8+k*30,4+k*15,0,0,6.283); ctx.stroke(); }
   /* torcida de insetos: ola, pulos de festa e viradas para conversar */
   lugares=lugares||assentos();
-  const correndo=CORREDORAS.map(([tipo,d,vel,fase])=>{ const p=bordaPista(d,fase+t*vel*2.2+Math.sin(t*.7+fase*3)*.09); return {tipo,x:p[0],y:p[1]}; });
+  atualizarCorrida(t);
+  const correndo=corrida.fase==='corrida'?CORREDORAS.map(c=>({nome:c.nome,x:c.x,y:c.y})):[];
   falarTorcida(t,correndo,ve);
   lugares.forEach((banco,k)=>{ const [a0,a1]=ARQUIBANCADAS[k], onda=a0+((t*.45+k*.37)%2.2)*(a1-a0);
     for(const l of banco){ const fala=torcida.falas.find(f=>f.a===l&&t>=f.ini), ola=Math.max(0,1-Math.abs(l.g-onda)*11), festa=correndo.some(c=>Math.hypot(c.x-l.x,c.y-l.y)<220);
@@ -2428,18 +2513,7 @@ function drawPista(){
       else { a.role=['forager','soldier','nurse','digger'][(l.i+l.f)%4]; drawAnt(a); }
       ctx.restore();
       if(ola>.5) ctx.fillText('🙌',px,py-18); } });
-  /* corredoras */
-  for(const [tipo,d,vel,fase] of CORREDORAS){
-    const a=fase+t*vel*2.2+Math.sin(t*.7+fase*3)*.09, m=((a%6.283)+6.283)%6.283, p=bordaPista(d+Math.sin(a*6+fase)*10,m), q=bordaPista(d+Math.sin((a+.01)*6+fase)*10,m+.01);
-    const px=x+p[0], py=y+p[1], ang=Math.atan2(q[1]-p[1],q[0]-p[0]);
-    if(!ve(px,py)) continue;
-    for(let i=1;i<7;i++){ const o=(t*2+i*.17)%1; oval(ctx,px-Math.cos(ang)*(20+i*9)+Math.sin(i*7+t*9)*5,py-Math.sin(ang)*(20+i*9)+Math.cos(i*5+t*8)*5,3+o*7,2+o*5,'rgba(205,170,120,'+(.34*(1-o))+')'); }
-    ctx.save(); ctx.translate(px,py); ctx.scale(2.7,2.7);
-    const b={x:0,y:0,ang,ph:t*24+fase,hp:1,max:1,hit:0,enter:0,hunter:false};
-    if(tipo==='beetle') drawBeetle(b);
-    else if(tipo==='grilo'||tipo==='louva') drawCreature(b,tipo,1);
-    else { b.role=tipo==='ant'?'forager':'soldier'; drawAnt(b); }
-    ctx.restore(); }
+  drawCorredoras(t,ve);
   /* arco de cipó da largada */
   const topo=y+ry-L-6, base=y+ry+14;
   for(const py of [topo,base]){ oval(ctx,x+7,py+4,18,7,'rgba(20,10,3,.4)'); line('#33210f',11,[x,py,x,py-92]); line('#8a6642',4,[x-2,py,x-2,py-90]); }
@@ -3945,6 +4019,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'3.9',itens:['🔥 Formigas de fogo disputam corridas de 2 voltas, com raias, ultrapassagens e arranque.','🏆 Placar, vencedora, descanso e nova largada.']},
   {v:'3.8',itens:['🏟️ Arquibancadas curvas, com degraus, toldos listrados e bandeirinhas.','💬 A torcida conversa, torce, faz ola e interage.','🗣️ Mais frases no jogo.']},
   {v:'3.7',itens:['🏟️ Mais arquibancadas na pista de corrida, em volta de toda a pista e cheias de torcida.']},
   {v:'3.6',itens:['🌿 Pista de corrida selvagem: terra batida com pegadas, lama, raízes, pedras e mato.','🐜 Insetos correndo na pista e torcendo em troncos caídos.','🔥 Tochas, lagoa, cogumelos e vaga-lumes à noite.']},
