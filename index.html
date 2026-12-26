@@ -401,7 +401,74 @@ function mound(g,x,y,R,ky,pal){
   hole(1.22,'rgba(45,24,10,.75)',0); hole(1,'#24130a',.5); hole(.78,'#0f0704',1.8); hole(.52,'#040201',3);
   for(let i=0;i<46;i++){ const a=rnd(0,6.283), k=rnd(1.02,1.45); grain(g,x+Math.cos(a)*hr*k,y+Math.sin(a)*hr*k*ky,rnd(.8,1.9),pal[ri(0,pal.length-1)],lit(a,.4)*rnd(.85,1.1)); }
 }
+/* formigueiro grande: relevo calculado ponto a ponto, terra solta e crateras */
+function buildFormigueiro(){
+  const w=480,h=390,res=Math.min(SCALE,1.5), PW=Math.round(w*res), PH=Math.round(h*res);
+  const semr=Math.random()*999;
+  const hsh=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7+semr)*43758.5453; return v-Math.floor(v); };
+  const ruido=(x,y)=>{ const i=Math.floor(x), j=Math.floor(y); let a=x-i, b=y-j; a*=a*(3-2*a); b*=b*(3-2*b);
+    const p=hsh(i,j), q=hsh(i+1,j), r=hsh(i,j+1), t=hsh(i+1,j+1); return p+(q-p)*a+(r-p)*b+(p-q-r+t)*a*b; };
+  /* [x, y, raio do monte, altura, raio do buraco] */
+  const bocas=[[0,-6,112,46,21],[-98,42,52,22,9],[92,-50,46,20,8],[76,58,58,24,10],[-78,-58,36,15,6],[-6,88,34,13,6],[150,10,26,10,4],[-152,-6,28,11,4.5]];
+  const H=new Float32Array(PW*PH), A=new Float32Array(PW*PH), B=new Float32Array(PW*PH);
+  for(let py=0;py<PH;py++) for(let px=0;px<PW;px++){
+    const x=px/res-w/2, y=py/res-h/2, i=py*PW+px;
+    const n1=ruido(x/34,y/34), n2=ruido(x/11,y/11), n3=ruido(x/4,y/4), n4=ruido(x/1.8,y/1.8);
+    const wx=x+(n1-.5)*26+(n2-.5)*8, wy=y+(ruido(x/29+7,y/29)-.5)*26+(n2-.5)*6;
+    const geral=Math.hypot(wx/178,wy/132);
+    let alt=Math.max(0,1-geral*geral)*15, fundo=0;
+    for(const [bx,by,R,a,hr] of bocas){
+      const d=Math.hypot(wx-bx,(wy-by)*1.28); if(d>R) continue;
+      const borda=hr*1.45; let v;
+      if(d>borda) v=a*Math.pow((R-d)/(R-borda),1.35);
+      else { const k=clamp((d-hr*.55)/(borda-hr*.55),0,1); v=a*(.15+.85*k*k*(3-2*k)); fundo=Math.max(fundo,1-clamp((d-hr*.6)/(hr*.65),0,1)); }
+      alt=Math.max(alt,v+Math.max(0,1-geral)*9*(1-fundo));
+    }
+    H[i]=alt+((n2-.5)*5+(n3-.5)*3.4+(n4-.5)*1.8)*(1-fundo);
+    A[i]=clamp((1.12-geral+(n2-.5)*.35+(n3-.5)*.25)/.3,0,1); B[i]=fundo;
+  }
+  const t=document.createElement('canvas'); t.width=PW; t.height=PH;
+  const tg=t.getContext('2d'), img=tg.createImageData(PW,PH), D=img.data, passo=Math.max(1,Math.round(res));
+  for(let py=0;py<PH;py++) for(let px=0;px<PW;px++){
+    const i=py*PW+px; if(!A[i]) continue;
+    const dx=(H[py*PW+Math.min(PW-1,px+passo)]-H[py*PW+Math.max(0,px-passo)])*res/(2*passo);
+    const dy=(H[Math.min(PH-1,py+passo)*PW+px]-H[Math.max(0,py-passo)*PW+px])*res/(2*passo);
+    const luz=clamp((dx*.55+dy*.65+.62)/Math.hypot(dx,dy,1),0,1.15);
+    const x=px/res, y=py/res, m=clamp(ruido(x/23+31,y/23)*.6+H[i]/70,0,1), grao=.84+hsh(px,py)*.32;
+    const s=(.42+luz*.88)*grao*(1-B[i]*.93);
+    D[i*4]=(104+m*76)*s; D[i*4+1]=(64+m*55)*s; D[i*4+2]=(36+m*34)*s; D[i*4+3]=A[i]*255;
+  }
+  tg.putImageData(img,0,0);
+  const c=document.createElement('canvas'); c.width=Math.round(w*SCALE); c.height=Math.round(h*SCALE);
+  const g=c.getContext('2d'); g.setTransform(SCALE,0,0,SCALE,w/2*SCALE,h/2*SCALE); g.lineCap='round';
+  const sombra=g.createRadialGradient(8,12,60,8,12,190); sombra.addColorStop(0,'rgba(20,10,3,.45)'); sombra.addColorStop(1,'rgba(20,10,3,0)');
+  g.save(); g.scale(1,.76); g.fillStyle=sombra; g.beginPath(); g.arc(8,16,190,0,6.283); g.fill(); g.restore();
+  g.drawImage(t,-w/2,-h/2,w,h);
+  /* torrões que as formigas jogaram para fora */
+  const livre=(x,y)=>bocas.every(([bx,by,,,hr])=>Math.hypot(x-bx,(y-by)*1.28)>hr*1.25);
+  const torrao=(x,y,r)=>{ if(!livre(x,y)) return;
+    const q=[]; for(let i=0;i<6;i++){ const a=i*1.047+rnd(-.3,.3), k=r*rnd(.7,1.25); q.push([Math.cos(a)*k,Math.sin(a)*k*.8]); }
+    const forma=(dx,dy,m,cor)=>{ g.fillStyle=cor; g.beginPath(); for(const [a,b] of q) g.lineTo(x+dx+a*m,y+dy+b*m); g.fill(); };
+    const v=rnd(.8,1.12);
+    forma(r*.5,r*.65,1,'rgba(30,14,4,.45)'); forma(0,0,1,'rgb('+(138*v|0)+','+(88*v|0)+','+(50*v|0)+')'); forma(-r*.22,-r*.25,.55,'rgb('+(188*v|0)+','+(132*v|0)+','+(82*v|0)+')'); };
+  for(const [bx,by,R,,hr] of bocas){
+    for(let i=0;i<R*2.6;i++){ const a=rnd(0,6.283), d=hr*1.3+Math.pow(Math.random(),1.6)*R*.9; torrao(bx+Math.cos(a)*d,by+Math.sin(a)*d*.78,rnd(.7,2.1)); }
+    /* leque de terra recém-jogada */
+    const dir=Math.atan2(by+6,bx||1)+rnd(-.5,.5);
+    for(let i=0;i<R*1.4;i++){ const k=Math.random(), a=dir+rnd(-.45,.45)*(.3+k), d=R*(.45+k*.8); torrao(bx+Math.cos(a)*d,by+Math.sin(a)*d*.78,rnd(.8,2.6)*(1.1-k*.4)); }
+  }
+  for(let i=0;i<650;i++){ const a=rnd(0,6.283), k=rnd(.8,1.28); g.globalAlpha=clamp((1.35-k)*2,0,1); torrao(Math.cos(a)*172*k,Math.sin(a)*128*k,rnd(.6,2)); }
+  g.globalAlpha=1;
+  for(let i=0;i<14;i++){ const a=rnd(0,6.283), k=rnd(.75,1.15); stone(g,Math.cos(a)*170*k,Math.sin(a)*128*k,rnd(3,8)); }
+  /* gravetos, palha e folhas secas */
+  for(let i=0;i<70;i++){ const a=rnd(0,6.283), k=rnd(.2,1.15), x=Math.cos(a)*165*k, y=Math.sin(a)*122*k, an=rnd(0,6.283), L=rnd(6,19); if(!livre(x,y)) continue;
+    line2(g,'rgba(25,12,4,.45)',1.4,x+1.5,y+2,x+Math.cos(an)*L+1.5,y+Math.sin(an)*L+2); line2(g,['#c8ab74','#80603a','#d9c491','#5d4027'][ri(0,3)],rnd(.8,1.5),x,y,x+Math.cos(an)*L,y+Math.sin(an)*L); }
+  for(let i=0;i<22;i++){ const a=rnd(0,6.283), k=rnd(.85,1.25), x=Math.cos(a)*168*k, y=Math.sin(a)*126*k, an=rnd(0,6.283), r=rnd(4,7.5);
+    oval(g,x+2,y+3,r,r*.45,'rgba(25,12,4,.35)',an); oval(g,x,y,r,r*.45,['#8a5a22','#b0752c','#6f4a1f','#77813a'][ri(0,3)],an); line2(g,'rgba(55,30,8,.6)',.7,x-Math.cos(an)*r,y-Math.sin(an)*r,x+Math.cos(an)*r,y+Math.sin(an)*r); }
+  return c;
+}
 function buildNestTex(red){
+  if(!red) return buildFormigueiro();
   const w=240,h=190,c=document.createElement('canvas'); c.width=Math.round(w*SCALE); c.height=Math.round(h*SCALE);
   const g=c.getContext('2d'); g.setTransform(SCALE,0,0,SCALE,0,0);
   const x=w/2,y=h/2, pal=red?SOIL.red:SOIL.own;
@@ -2824,10 +2891,10 @@ function drawField(){
   drawMato();
   for(const m of S.marcas){ ctx.globalAlpha=clamp(m.l/6,0,1)*.65; ctx.drawImage(soft(m.verde?'#1a2e05':'#140c06'),m.x-m.R,m.y-m.R*.7,m.R*2,m.R*1.4); } ctx.globalAlpha=1;
   drawShrooms();
-  drawCastelo();
-  drawArvore();
   const nt=nestTex||(nestTex=buildNestTex(false));
   ctx.drawImage(nt,NEST.x-nt.width/SCALE/2,NEST.y-nt.height/SCALE/2,nt.width/SCALE,nt.height/SCALE);
+  drawCastelo();
+  drawArvore();
   drawDefesa();
   drawCargas();
   drawRestos(S.restos||[]);
@@ -4277,6 +4344,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'5.2',itens:['⛰️ Ninho novo: um grande formigueiro de terra, com várias bocas e torrões jogados para fora.']},
   {v:'5.1',itens:['🏁 Menos travamentos perto da pista e ao assistir a corrida.']},
   {v:'5.0',itens:['🎥 Transição suave entre 2D e 3D.','🗺️ No 3D o mapa agora preenche a tela inteira.']},
   {v:'4.9',itens:['☁️ No modo 3D há céu animado com nuvens, sol, lua e montanhas.']},
