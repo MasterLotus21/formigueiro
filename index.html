@@ -3448,15 +3448,8 @@ function montarUI(){
   topo.append(status,novo('span','','esp'),pausa,esconder,menu);
   hdr.className='vidro';
   hdr.insertBefore($('hud'),$('saveInd').nextSibling);
-  const girar=novo('button','','','🔄 Girar tela'), fechar=novo('button','','','✕ Fechar menu');
-  girar.onclick=async()=>{
-    try{
-      if(!document.fullscreenElement) await document.documentElement.requestFullscreen();
-      await screen.orientation.lock(innerWidth<innerHeight?'landscape':'portrait');
-    }catch(e){ msg('Ative a rotação automática e vire o aparelho.'); }
-    hdr.classList.remove('aberto');
-  };
-  hdr.append(girar,fechar);
+  const fechar=novo('button','','','✕ Fechar menu');
+  hdr.append(fechar);
   menu.onclick=()=>hdr.classList.toggle('aberto');
   fechar.onclick=()=>hdr.classList.remove('aberto');
   const doca=novo('div','doca'), abas=novo('div','abas');
@@ -3473,8 +3466,13 @@ function montarUI(){
   esconder.onclick=()=>hudVisivel(false); olho.onclick=()=>hudVisivel(true);
   try{ if(localStorage.getItem('formigueiro_hud')==='0') document.body.classList.add('limpo'); }catch(e){}
   let some; new MutationObserver(()=>{ msgEl.classList.remove('some'); clearTimeout(some); some=setTimeout(()=>msgEl.classList.add('some'),4000); }).observe(msgEl,{childList:true});
-  window.addEventListener('resize',ajustar);
-  document.addEventListener('fullscreenchange',ajustar);
+  /* giro automático: alguns celulares só informam o novo tamanho um pouco depois */
+  const girou=()=>{ ajustar(); setTimeout(ajustar,150); setTimeout(ajustar,500); };
+  for(const ev of ['resize','orientationchange','pageshow']) window.addEventListener(ev,girou);
+  document.addEventListener('fullscreenchange',girou);
+  if(window.visualViewport) visualViewport.addEventListener('resize',girou);
+  if(screen.orientation&&screen.orientation.addEventListener) screen.orientation.addEventListener('change',girou);
+  if(window.ResizeObserver) new ResizeObserver(girou).observe($('stage'));
 }
 montarUI();
 
