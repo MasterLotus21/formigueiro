@@ -679,9 +679,9 @@ function poderes(c,d,dt){
   if(furia&&!c.bravo){ c.bravo=1; msg('🔥 '+d.n+' ficou furioso!'); fx(c.x,c.y,110,'#ef4444','FÚRIA'); }
   if(!furia) c.bravo=0;
   /* persegue quem chega perto, sem ir longe de casa */
-  const alvos=S.ants.filter(a=>WAR[a.role]&&a.hp>0&&d2(a,c)<170*170&&d2(a,casa)<330*330);
+  const alvos=S.ants.filter(a=>WAR[a.role]&&a.hp>0&&d2(a,c)<250*250&&d2(a,casa)<330*330);
   const v=alvos[0], ir=v||casa, dist=Math.hypot(ir.x-c.x,ir.y-c.y);
-  if(dist>(v?55:4)){ const p=Math.min(dist,(furia?48:28)*dt); c.x+=(ir.x-c.x)/dist*p; c.y+=(ir.y-c.y)/dist*p; c.ang=Math.atan2(ir.y-c.y,ir.x-c.x); }
+  if(dist>(v?125:4)){ const p=Math.min(dist,(furia?48:28)*dt); c.x+=(ir.x-c.x)/dist*p; c.y+=(ir.y-c.y)/dist*p; c.ang=Math.atan2(ir.y-c.y,ir.x-c.x); }
   c.nuvens=(c.nuvens||[]).filter(n=>(n.t-=dt)>0);
   for(const n of c.nuvens) for(const a of S.ants) if(d2(a,n)<55*55){ a.hp-=5*dt; a.hit=.1; }
   c.cd=(c.cd??3)-dt;
@@ -699,13 +699,30 @@ function poderes(c,d,dt){
     boom(a.x,a.y,80); fx(a.x,a.y,80,'#f59e0b','INVESTIDA'); S.shake=.5;
   }
 }
+function ajudantes(c,d,i,dt){
+  const M=CHEFES[i], nasce=()=>{ const g=rnd(0,6.283), hp=45+12*c.nv; c.filhos.push({x:c.x+Math.cos(g)*120,y:c.y+Math.sin(g)*120,hp,max:hp,ang:g,ph:rnd(0,6),hit:0,fed:0}); };
+  if(!c.filhos){ c.filhos=[]; for(let k=0;k<6;k++) nasce(); }
+  c.filhos=c.filhos.filter(f=>f.hp>0);
+  const lutando=S.ants.some(a=>WAR[a.role]&&d2(a,c)<300*300);
+  c.ninhada=(c.ninhada??6)-dt;
+  if(c.ninhada<=0){ c.ninhada=lutando?6:2; if(c.filhos.length<6) nasce(); }
+  c.filhos.forEach((f,k)=>{
+    let v=null, m=240*240;
+    for(const a of S.ants){ const q=d2(a,f); if(q<m&&d2(a,c)<320*320){ m=q; v=a; } }
+    const g=k*1.047+S.t*.3, x=v?v.x:c.x+Math.cos(g)*120, y=v?v.y:c.y+Math.sin(g)*120, dist=Math.hypot(x-f.x,y-f.y);
+    f.hit=Math.max(0,f.hit-dt);
+    if(dist>(v?16:4)){ const p=Math.min(dist,42*dt); f.x+=(x-f.x)/dist*p; f.y+=(y-f.y)/dist*p; f.ang=Math.atan2(y-f.y,x-f.x); f.ph+=dt*12; }
+    else if(v){ v.hp-=(4+c.nv)*dt; v.hit=.1; }
+  });
+}
 function updateChefes(dt){
   chefes().forEach((c,i)=>{
     const d=CHEFES[i];
     if(c.hp<=0){ c.volta=Math.min(c.volta,20)-dt; if(c.volta<=0){ c.nv++; c.max=c.hp=Math.round(d.hp*(1+.35*c.nv)); const q=novoLugar(c); c.x=c.hx=q.x; c.y=c.hy=q.y; c.nuvens=[]; c.teia=null; c.cd=3; msg('👹 '+d.n+' nível '+(c.nv+1)+' surgiu em outro lugar!'); save(); } return; }
     c.hit=Math.max(0,c.hit-dt); c.ph+=dt*4; c.atk-=dt;
+    ajudantes(c,d,i,dt);
     poderes(c,d,dt);
-    const perto=S.ants.filter(a=>d2(a,c)<95*95), furia=c.hp<c.max*.4;
+    const perto=S.ants.filter(a=>d2(a,c)<190*190), furia=c.hp<c.max*.4;
     if(!perto.length){ c.hp=Math.min(c.max,c.hp+c.max*.01*dt); return; }
     c.ang=Math.atan2(perto[0].y-c.y,perto[0].x-c.x);
     if(c.atk<=0){ c.atk=furia?1:1.6; for(const a of perto.slice(0,6)){ a.hp-=d.dano*(1+.15*c.nv)*(furia?1.4:1); a.hit=.2; } S.shake=Math.max(S.shake||0,.25); burst(.2,.14,160,.8); }
@@ -716,7 +733,7 @@ function updateChefes(dt){
     const c=chefes()[i];
     if(c.hp<=0){
       const d=CHEFES[i], premio=d.premio+50*c.nv;
-      c.volta=20; S.chefeAlvo=null; S.food+=premio; S.larvae=Math.min(12,S.larvae+4); S.cap=Math.min(CAPMAX,S.cap+5);
+      c.volta=20; c.filhos=null; S.chefeAlvo=null; S.food+=premio; S.larvae=Math.min(12,S.larvae+4); S.cap=Math.min(CAPMAX,S.cap+5);
       msg('🏆 '+d.n+' derrotado! +'+premio+' comida, +4 larvas e +5 espaço.'); blip(520,.3,'triangle',.18,1.8); save();
     }
   }
@@ -792,6 +809,7 @@ function drawChefes(){
     for(const n of c.nuvens||[]) oval(ctx,n.x,n.y,55,40,'rgba(132,204,22,.3)');
     if(c.teia&&c.teia.t>S.t){ ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=1.5; for(let k=0;k<8;k++){ ctx.beginPath(); ctx.moveTo(c.teia.x,c.teia.y); ctx.lineTo(c.teia.x+Math.cos(k*.785)*75,c.teia.y+Math.sin(k*.785)*75); ctx.stroke(); } for(const r of [28,55]){ ctx.beginPath(); ctx.arc(c.teia.x,c.teia.y,r,0,6.283); ctx.stroke(); } }
     if(S.chefeAlvo===i){ ctx.strokeStyle='#ef4444'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(c.x,c.y,80,0,6.283); ctx.stroke(); }
+    for(const f of c.filhos||[]){ if(d.sp) drawCreature(f,d.sp,.85); else drawBeetle(f); if(f.hp<f.max){ ctx.fillStyle='#000'; ctx.fillRect(f.x-11,f.y-17,22,4); ctx.fillStyle='#ef4444'; ctx.fillRect(f.x-10,f.y-16,20*f.hp/f.max,2); } }
     monstro(c,d);
     ctx.textAlign='center'; ctx.font='bold 16px ui-sans-serif'; ctx.fillStyle='#fff'; ctx.strokeStyle='#000'; ctx.lineWidth=3;
     const nome='👹 '+d.n+(c.nv?' nv '+(c.nv+1):''); ctx.strokeText(nome,c.x,c.y-92); ctx.fillText(nome,c.x,c.y-92);
@@ -1268,7 +1286,7 @@ function agrupar(dt){
   if(!t){ S.grupo=null; return; }
   if(!S.grupo||S.grupo.t!==t) S.grupo={t,pronto:false,espera:0};
   const G=S.grupo, tr=S.ants.filter(a=>WAR[a.role]&&!a.guarda), d=Math.hypot(NEST.x-t.x,NEST.y-t.y)||1;
-  const rec=chefe?250:180; G.x=t.x+(NEST.x-t.x)/d*rec; G.y=t.y+(NEST.y-t.y)/d*rec;
+  const rec=chefe?370:180; G.x=t.x+(NEST.x-t.x)/d*rec; G.y=t.y+(NEST.y-t.y)/d*rec;
   const dist=tr.map(a=>Math.hypot(a.x-G.x,a.y-G.y)).sort((a,b)=>a-b); G.meio=dist[dist.length>>1]||0;
   if(chefe){
     G.cx=tr.reduce((n,a)=>n+a.x,0)/(tr.length||1); G.cy=tr.reduce((n,a)=>n+a.y,0)/(tr.length||1);
@@ -1308,12 +1326,14 @@ function updateAnt(a,dt){
     const c=chefes()[S.chefeAlvo];
     if(c.hp>0){
       a.hit=Math.max(0,a.hit-dt); a.enter=Math.max(0,a.enter-dt);
+      const f=(c.filhos||[]).find(f=>f.hp>0&&d2(a,f)<65*65);
+      if(f){ if(d2(a,f)<22*22){ f.hp-=12*forca(a)*dt; f.hit=.1; a.hit=.1; a.ang=Math.atan2(f.y-a.y,f.x-a.x); } else moveTo(a,f.x,f.y,SPD.soldier*S.spdMul,dt); return; }
       if(a.slot===undefined) a.slot=vaga++;
-      const g=a.slot*2.399, R=48+(a.slot%3)*13, x=c.x+Math.cos(g)*R, y=c.y+Math.sin(g)*R;
+      const g=a.slot*2.399, R=100+(a.slot%4)*24, x=c.x+Math.cos(g)*R, y=c.y+Math.sin(g)*R;
       const meu=Math.hypot(a.x-c.x,a.y-c.y), bloco=Math.hypot(S.grupo.cx-c.x,S.grupo.cy-c.y);
-      const ritmo=meu<150?1.3:meu<bloco-45?.35:meu>bloco+45?1.6:1;
+      const ritmo=meu<210?1.3:meu<bloco-45?.35:meu>bloco+45?1.6:1;
       if(Math.hypot(a.x-x,a.y-y)>6) moveTo(a,x,y,SPD.soldier*S.spdMul*ritmo,dt);
-      if(meu<95){ c.hp-=12*forca(a)*dt; a.hit=.1; a.ang=Math.atan2(c.y-a.y,c.x-a.x); }
+      if(meu<190){ c.hp-=12*forca(a)*dt; a.hit=.1; a.ang=Math.atan2(c.y-a.y,c.x-a.x); }
       return;
     }
   }
@@ -3660,6 +3680,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'3.3',itens:['🐞 Chefões agora têm seis ajudantes pequenos.','↔️ Mais espaço entre as formigas e o chefão na briga.']},
   {v:'3.2',itens:['🐜 O exército marcha junto e cerca o chefão.','🪲 Chefões com aparência mais realista.']},
   {v:'3.1',itens:['😈 Chefões com visual mais sinistro: olhos brilhantes, auras e luzes que reagem a golpes, poderes e fúria.']},
   {v:'3.0',itens:['🗺️ Chefão derrotado volta em outro lugar do mapa, com nível maior.']},
@@ -3730,7 +3751,7 @@ setTimeout(()=>{
 function capa(){if(n)return;n=1;i.classList.add('fim');c.classList.add('ir');setTimeout(function(){i.remove()},700)}
 i.onclick=capa;setTimeout(capa,5000);
 c.onclick=function(){c.classList.add('fim');setTimeout(function(){c.remove()},800)}})();</script>
-<div id="sobre" hidden><h2>Formigueiro Castelo</h2><p>Versão 3.2<br>© 2026 MasterLotus<br>Criador: Carlos Pereira Sales<br>Desenvolvido com a ajuda de Claude (Anthropic)</p><h3>Privacidade</h3><p>O jogo não coleta nem compartilha dados pessoais, não tem anúncios e funciona sem internet. Quando há conexão, busca atualizações no GitHub. O progresso é salvo somente neste aparelho.</p><button>Fechar</button></div>
+<div id="sobre" hidden><h2>Formigueiro Castelo</h2><p>Versão 3.3<br>© 2026 MasterLotus<br>Criador: Carlos Pereira Sales<br>Desenvolvido com a ajuda de Claude (Anthropic)</p><h3>Privacidade</h3><p>O jogo não coleta nem compartilha dados pessoais, não tem anúncios e funciona sem internet. Quando há conexão, busca atualizações no GitHub. O progresso é salvo somente neste aparelho.</p><button>Fechar</button></div>
 <style>#sobre{position:fixed;inset:0;z-index:2147483000;background:#141311;color:#e8e3db;padding:32px 24px;overflow:auto;text-align:center;line-height:1.6}#sobre[hidden]{display:none}#sobre p{margin:12px 0 20px}#sobre button{padding:10px 28px}</style>
 <script>(function(){var t=document.getElementById('sobre'),h=document.getElementById('hdr'),b=document.createElement('button');b.textContent='ℹ Sobre';b.onclick=function(){t.hidden=false};h.appendChild(b);t.querySelector('button').onclick=function(){t.hidden=true}})();</script>
 </body></html>
