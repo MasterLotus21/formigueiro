@@ -3475,14 +3475,41 @@ function montarUI(){
   if(window.ResizeObserver) new ResizeObserver(girou).observe($('stage'));
 }
 montarUI();
+
+/* ---------- novidades ----------
+   A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
+   A janela aparece sozinha uma vez para cada jogador. */
+const NOVIDADES=[
+  {v:'2.7',itens:[
+    '🖥️ Interface nova, com o mapa em tela cheia e os botões em abas.',
+    '🔄 A tela gira sozinha quando você vira o celular.',
+    '🙈 Agora dá para esconder os controles e ver só o jogo.',
+    '👆 Toque fora de um menu para fechar.',
+    '⬆️ A barra de cima subiu e ficou mais fina.',
+    '📰 Esta janela de novidades.'
+  ]}
+];
+function novidades(){
+  if($('novid')) return;
+  const el=document.createElement('div'); el.id='novid'; el.className='vidro';
+  el.style.cssText='position:fixed;z-index:98;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);max-height:80vh;overflow:auto;padding:16px;font:14px/1.45 system-ui,sans-serif;background:#241d15';
+  const antes=S&&S.paused; if(S) S.paused=true;
+  el.innerHTML='<b style="font-size:18px">📰 Novidades</b>'+NOVIDADES.map(n=>'<p style="margin:12px 0 4px;font-weight:700;color:#ffc83d">Versão '+n.v+'</p><ul style="padding-left:4px;list-style:none">'+n.itens.map(i=>'<li style="margin:6px 0">'+i+'</li>').join('')+'</ul>').join('');
+  const ok=document.createElement('button'); ok.textContent='Entendi';
+  ok.style.cssText='width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:#d9a441;color:#2b1a00;font-weight:700';
+  ok.onclick=()=>{ el.remove(); if(S) S.paused=antes; try{ localStorage.setItem('formigueiro_versao',NOVIDADES[0].v); }catch(e){} };
+  el.appendChild(ok); document.body.appendChild(el);
+}
+{ const b=document.createElement('button'); b.textContent='📰 Novidades'; b.onclick=()=>{ $('hdr').classList.remove('aberto'); novidades(); }; $('hdr').appendChild(b); }
 /* toque fora fecha menus e janelas */
 document.addEventListener('pointerdown',ev=>{
   const t=ev.target; let fechou=false;
+  if(t.closest&&t.closest('#intro,#capa')) return;
   const hdr=$('hdr');
   if(hdr.classList.contains('aberto')&&!hdr.contains(t)&&!(t.title==='Menu')){ hdr.classList.remove('aberto'); fechou=true; }
-  for(const id of ['painel','seguranca','apiario','loja','contrato','merc','rei','tut']){
+  for(const id of ['painel','seguranca','apiario','loja','contrato','merc','rei','tut','novid']){
     const el=$(id); if(!el||el.contains(t)) continue;
-    if(id==='tut') el.querySelector('button').click(); else el.remove();
+    if(id==='tut'||id==='novid') el.querySelector('button').click(); else el.remove();
     fechou=true;
   }
   if(S&&S.mode==='field'&&!$('doca').contains(t)&&document.querySelector('.bandeja.aberta')){ abrir(''); fechou=true; }
@@ -3504,6 +3531,8 @@ setTimeout(()=>{
   if(!nestTex) nestTex=buildNestTex(false);
   if(!rivalTex) rivalTex=buildNestTex(true);
   setWar(); hud(); ajustar();
+  let vista=null; try{ vista=localStorage.getItem('formigueiro_versao'); }catch(e){}
+  if(vista!==NOVIDADES[0].v) novidades();
   msg('Arraste para andar pelo mapa. Toque numa semente para marcar.');
   setInterval(()=>{ if(S&&!S.over&&!S.paused) save(); },1500);
   setInterval(hud,160);
@@ -3516,7 +3545,7 @@ setTimeout(()=>{
 function capa(){if(n)return;n=1;i.classList.add('fim');c.classList.add('ir');setTimeout(function(){i.remove()},700)}
 i.onclick=capa;setTimeout(capa,5000);
 c.onclick=function(){c.classList.add('fim');setTimeout(function(){c.remove()},800)}})();</script>
-<div id="sobre" hidden><h2>Formigueiro Castelo</h2><p>Versão 2.6<br>© 2026 MasterLotus<br>Criador: Carlos Pereira Sales<br>Desenvolvido com a ajuda de Claude (Anthropic)</p><h3>Privacidade</h3><p>O jogo não coleta nem compartilha dados pessoais, não tem anúncios e funciona sem internet. Quando há conexão, busca atualizações no GitHub. O progresso é salvo somente neste aparelho.</p><button>Fechar</button></div>
+<div id="sobre" hidden><h2>Formigueiro Castelo</h2><p>Versão 2.7<br>© 2026 MasterLotus<br>Criador: Carlos Pereira Sales<br>Desenvolvido com a ajuda de Claude (Anthropic)</p><h3>Privacidade</h3><p>O jogo não coleta nem compartilha dados pessoais, não tem anúncios e funciona sem internet. Quando há conexão, busca atualizações no GitHub. O progresso é salvo somente neste aparelho.</p><button>Fechar</button></div>
 <style>#sobre{position:fixed;inset:0;z-index:2147483000;background:#141311;color:#e8e3db;padding:32px 24px;overflow:auto;text-align:center;line-height:1.6}#sobre[hidden]{display:none}#sobre p{margin:12px 0 20px}#sobre button{padding:10px 28px}</style>
 <script>(function(){var t=document.getElementById('sobre'),h=document.getElementById('hdr'),b=document.createElement('button');b.textContent='ℹ Sobre';b.onclick=function(){t.hidden=false};h.appendChild(b);t.querySelector('button').onclick=function(){t.hidden=true}})();</script>
 </body></html>
