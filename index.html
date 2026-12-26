@@ -2233,7 +2233,54 @@ function abrirContrato(){
   if(j) j.el.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; if(b.dataset.a==='x') j.el.remove(); else { contratar(b.dataset.a); j.ver(); } };
 }
 $('b-merc').onclick=abrirContrato;
+/* ---------- clima de Natal ---------- */
+let natal=true; try{ natal=localStorage.getItem('formigueiroNatal')!=='0'; }catch(e){}
+const LUZ=['#ff4b4b','#ffd84a','#4ade80','#60a5fa'];
+function gorro(x,y,s){
+  ctx.fillStyle='#d11f2f'; ctx.beginPath(); ctx.moveTo(x-4.5*s,y); ctx.quadraticCurveTo(x-s,y-11*s,x+6*s,y-6*s); ctx.lineTo(x+4.5*s,y); ctx.fill();
+  oval(ctx,x,y,5.4*s,1.7*s,'#fff'); oval(ctx,x+6*s,y-6*s,2*s,2*s,'#fff');
+}
+function luzinha(x,y,i,t){
+  const c=LUZ[i%4], acesa=Math.sin(t*3+i*1.7)>-.2;
+  if(acesa){ ctx.globalAlpha=.3; oval(ctx,x,y,7,7,c); ctx.globalAlpha=1; }
+  oval(ctx,x,y,3.3,3.3,acesa?c:'#5b5348');
+}
+/* árvore com a base em (0,0) */
+function arvoreNatal(t){
+  oval(ctx,4,2,46,13,'rgba(0,0,0,.3)'); ctx.fillStyle='#5a3a1e'; ctx.fillRect(-7,-16,14,18);
+  for(const [y,w,h] of [[-12,44,44],[-38,36,40],[-62,27,38]]){
+    ctx.fillStyle='#1f6b34'; ctx.beginPath(); ctx.moveTo(-w,y); ctx.quadraticCurveTo(0,y+10,w,y); ctx.lineTo(0,y-h); ctx.fill();
+    line('#f1f7ff',2.5,[-w*.75,y-h*.22,-w*.25,y-h*.12,w*.3,y-h*.3]); }
+  for(let i=0;i<16;i++){ const k=i/16; luzinha(Math.sin(i*2.4)*36*(1-k),-16-k*74,i,t); }
+  ctx.fillStyle='#ffe27a'; ctx.beginPath(); for(let i=0;i<10;i++){ const a=i*.6283-1.5708, r=i%2?4:10; ctx.lineTo(Math.cos(a)*r,-103+Math.sin(a)*r); } ctx.fill();
+  for(const [x,y,l,c,f] of [[-44,6,18,'#c62828','#ffd84a'],[-22,12,13,'#2563eb','#fff'],[30,8,20,'#15803d','#ff4b4b']]){
+    ctx.fillStyle=c; ctx.fillRect(x-l/2,y-l,l,l); ctx.fillStyle=f; ctx.fillRect(x-2,y-l,4,l); ctx.fillRect(x-l/2,y-l/2-2,l,4); oval(ctx,x-4,y-l-2,4,2.5,f); oval(ctx,x+4,y-l-2,4,2.5,f); }
+}
+const neve=Array.from({length:110},()=>({x:Math.random(),y:Math.random(),r:rnd(.8,3),v:rnd(.025,.075),f:rnd(0,6.283)}));
+function drawNeve(w,h){
+  if(!natal) return;
+  const t=performance.now()/1000;
+  ctx.fillStyle='rgba(255,255,255,.85)'; ctx.beginPath();
+  for(const n of neve){ const x=((n.x+t*.012+Math.sin(t+n.f)*.012)%1)*w, y=((n.y+t*n.v)%1)*h; ctx.moveTo(x+n.r,y); ctx.arc(x,y,n.r,0,6.283); }
+  ctx.fill();
+}
+/* "Jingle Bells" (domínio público) bem baixinho, de vez em quando */
+const SINOS=[659,659,659,0,659,659,659,0,659,784,523,587,659,0,0,0,698,698,698,698,698,659,659,659,659,587,587,659,587,0,784,0];
+let nota=0, espera=12;
+setInterval(()=>{
+  if(!natal||!sndOK||muted||!S||S.paused||S.over||document.hidden) return;
+  if(espera>0){ espera-=.28; return; }
+  const f=SINOS[nota++];
+  if(f){ const t=AC.currentTime; for(const [m,v] of [[1,.045],[2,.014]]){ const o=AC.createOscillator(), g=AC.createGain(); o.frequency.value=f*m; g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.0001,t+.5); o.connect(g); g.connect(master); o.start(t); o.stop(t+.55); } }
+  if(nota>=SINOS.length){ nota=0; espera=40; }
+},280);
+
 function drawAnt(a){
+  desenharFormiga(a);
+  if(natal&&a.role&&a.role!=='rival'&&a.role!=='dragon'&&a.role!=='beetle'&&!a.merc){ const s=a.role==='child'?.6:1, d=8*s;
+    gorro(a.x+Math.cos(a.ang||0)*d,a.y+Math.sin(a.ang||0)*d-2*s,s); }
+}
+function desenharFormiga(a){
   if(a.role!=='child'){ drawAdulta(a);
     if(a.fim&&a.fim-a.idade<VELHICE){ ctx.fillStyle='#eee'; ctx.font='9px sans-serif'; ctx.textAlign='center'; ctx.fillText('👴',a.x,a.y-12); }
     return; }
@@ -2399,9 +2446,13 @@ function drawCastelo(){
   for(const m of t.moitas){
     const x=NEST.x+m.x*1, y=NEST.y+m.y, v=ventoEm(x,y);
     const sk=mola(m,v*.55+empurrao(x,y,m.r+14)*.9,50,3.5)*.14+Math.sin(S.t*3+x)*v*.015;
-    ctx.save(); ctx.translate(x,y+m.r); ctx.transform(1,0,-sk,1,0,0); ctx.drawImage(m.img,-65,-65-m.r,130,130); ctx.restore();
+    ctx.save(); ctx.translate(x,y+m.r); ctx.transform(1,0,-sk,1,0,0); ctx.drawImage(m.img,-65,-65-m.r,130,130);
+    if(natal){ const i=Math.abs(m.x+m.y)|0; oval(ctx,-m.r*.2,-m.r*1.5,m.r*.4,m.r*.13,'rgba(245,250,255,.55)');
+      if(i%2===0) for(let j=0;j<3;j++) luzinha((j-1)*m.r*.6,-m.r+(j===1?7:-2),i+j,S.t); }
+    ctx.restore();
   }
 }
+function drawArvoreNatal(){ if(!natal) return; ctx.save(); ctx.translate(NEST.x+120,NEST.y-120); arvoreNatal(S.t); ctx.restore(); }
 function drawJanelas(){
   if(S.night<.3) return;
   ctx.save(); ctx.scale(Z,Z); ctx.translate(-S.cam.x,-S.cam.y);
@@ -2722,6 +2773,7 @@ function carroRally(c,t){
   /* piloto: tórax, patas no volante, cabeça com capacete e antenas */
   oval(ctx,-8,0,6,5,'#6b2410'); line('#2a0f06',1.8,[-6,-4,3,-5]); line('#2a0f06',1.8,[-6,4,3,5]); line('#111',2.4,[4,-6,4,6]);
   oval(ctx,-1,0,7,6.5,'#8a2f12'); oval(ctx,-2.5,0,5.5,6,'#f5ead0'); oval(ctx,-3,0,5,1.6,c.cor);
+  if(natal){ oval(ctx,-2.5,0,5.8,6.2,'#d11f2f'); oval(ctx,1.5,0,1.8,6,'#fff'); oval(ctx,-9,0,2.6,2.6,'#fff'); }
   for(const l of [-1,1]){ oval(ctx,3.5,l*3.4,1.9,1.9,'#0b0503'); line('#2a0f06',1.1,[4,l*2,11,l*6,13,l*11+Math.sin(t*14+c.i)*1.5]); }
   line('#d8d8d8',1.8,[8,-8,-15,-9,-15,9,8,8]);
   ctx.fillStyle='#161210'; ctx.fillRect(-34,-13,7,26); ctx.fillStyle=c.cor; ctx.fillRect(-32.5,-13,2.5,26);
@@ -3001,7 +3053,7 @@ function drawField(){
   for(const m of S.marcas){ ctx.globalAlpha=clamp(m.l/6,0,1)*.65; ctx.drawImage(soft(m.verde?'#1a2e05':'#140c06'),m.x-m.R,m.y-m.R*.7,m.R*2,m.R*1.4); } ctx.globalAlpha=1;
   drawShrooms();
   drawNinho();
-  drawCastelo();
+  drawCastelo(); drawArvoreNatal();
   drawArvore();
   drawDefesa();
   drawCargas();
@@ -3119,7 +3171,7 @@ function drawField(){
   }
   if(S.rainI>.02){ ctx.fillStyle='rgba(24,36,58,'+(S.rainI*.2)+')'; ctx.fillRect(0,0,W,VH); }
   atmosfera();
-  drawJanelas(); drawSky(); drawFx(); drawBars(); drawLens();
+  drawJanelas(); drawSky(); drawFx(); drawNeve(W,VH); drawBars(); drawLens();
 }
 function drawBars(){
   ctx.fillStyle='rgba(0,0,0,.35)';
@@ -4444,6 +4496,10 @@ montarUI();
 { const b=document.createElement('button'); b.textContent='🏁 Pista de corrida'; b.style.cssText='border:0;border-radius:8px;background:#d9a441;color:#2b1a00;font-weight:700';
   b.onclick=()=>{ if(!S||S.mode!=='field') return; S.seguir=S.seguirCorrida=false; S.cam={x:clamp(PISTA.x-W/Z/2,0,WW-W/Z),y:clamp(PISTA.y-VH/Z/2,0,WH-VH/Z)}; abrir(''); setWar(); msg('Pista de corrida. Afaste com dois dedos para ver inteira.'); };
   $('reino').appendChild(b); }
+{ const b=document.createElement('button'), nome=()=>'🎄 Natal: '+(natal?'ligado':'desligado');
+  b.textContent=nome(); b.style.cssText='border:0;border-radius:8px;background:#b91c1c;color:#fff;font-weight:700';
+  b.onclick=()=>{ natal=!natal; b.textContent=nome(); try{ localStorage.setItem('formigueiroNatal',natal?'1':'0'); }catch(e){} };
+  $('reino').appendChild(b); }
 { const at=document.createElement('div'); at.id='atalhos'; $('gamebody').appendChild(at);
   const doca=$('doca'), subir=()=>{ at.style.bottom=(doca.offsetHeight+14)+'px'; };
   if(window.ResizeObserver) new ResizeObserver(subir).observe(doca); subir(); }
@@ -4512,7 +4568,7 @@ function formiga(c){
     arcoF(frente>0?-14:7,frente>0?36:31);
     bola(-9,0,21,6,c.cor); for(const l of [-1,1]) risco('#2a0f06',2,[-7,l*4,21],[1,l*8,21],[6,l*4,22]);
     risco('#111',2,[6,-5,23],[6,5,23]);
-    bola(-2,0,29,7.5,c.cor); bola(-4,0,32,6.5,'#f5ead0');
+    bola(-2,0,29,7.5,c.cor); bola(-4,0,32,6.5,natal?'#d11f2f':'#f5ead0'); if(natal){ bola(-6,0,38,4,'#d11f2f'); bola(-10,0,41,2.8,'#f5f5f5'); }
     for(const l of [-1,1]){ risco('#2a0f06',1.3,[1,l*3,34],[7,l*7,41],[13,l*11,40+Math.sin(S.t*14+c.i)*2]); if(frente>-20) bola(4,l*3.6,29,2.4,'#140a06'); }
     arcoF(frente>0?7:-14,frente>0?31:36);
     risco('#d8d8d8',2,[-14,-8,36],[7,-8,31]); risco('#d8d8d8',2,[-14,8,36],[7,8,31]);
@@ -4549,6 +4605,7 @@ function cenario(t){
     placa(x,y,0,()=>{ ctx.fillStyle='#e8dcc0'; ctx.fillRect(-r*.25,-r*1.3,r*.5,r*1.3); ctx.fillStyle=['#b3261e','#c96a1b','#8a5a34'][i%3]; ctx.beginPath(); ctx.ellipse(0,-r*1.3,r,r*.8,0,3.1416,6.283); ctx.fill(); oval(ctx,-r*.35,-r*1.7,r*.16,r*.11,'#fff3dc'); oval(ctx,r*.3,-r*1.55,r*.12,r*.09,'#fff3dc'); }); }
   for(const [x,y] of [[-455,-PISTA.ry-4],[455,-PISTA.ry-4],[-110,PISTA.ry+44],[110,PISTA.ry+44],[-PISTA.rx-40,0],[PISTA.rx+40,0]])
     placa(x,y,0,()=>{ const f=Math.sin(t*13+x)*3; line('#33210f',7,[0,0,0,-62]); oval(ctx,0,-70,18,24,'rgba(255,140,40,.3)'); oval(ctx,f*.3,-76,7,15+f,'#f97316'); oval(ctx,0,-72,4,8,'#fde047'); });
+  if(natal) for(const [x,y] of [[-250,-80],[250,-80]]) placa(x,y,0,()=>arvoreNatal(t));
   /* portal de largada */
   const y0=PISTA.ry-PL.L-8, y1=PISTA.ry+16;
   item(0,(y0+y1)/2,()=>{ for(const y of [y0,y1]) poligono([[-6,y,0],[6,y,0],[6,y,192],[-6,y,192]],'#4a321d');
@@ -4597,6 +4654,7 @@ function frame(ts){
     for(const e of EFEITOS) placa(e.x,e.y,e.tipo==='confete'?40:14,()=>{ const k=e.vida/e.max; ctx.globalAlpha=Math.min(1,k);
       if(e.tipo==='confete'){ ctx.fillStyle=e.cor; ctx.fillRect(0,0,7,5); } else oval(ctx,0,0,(e.r||3)*(e.tipo==='fumaca'?2-k:k),(e.r||3)*(e.tipo==='fumaca'?2-k:k),e.tipo==='fumaca'?'rgba(225,215,200,.5)':'rgb('+e.cor+')'); });
     itens.sort((a,b)=>b.d-a.d).forEach(i=>i.f(i.v));
+    drawNeve(LW,LH);
     /* placar */
     const C=corrida, ordem=CORREDORAS.slice().sort((a,b)=>(a.pos||9)-(b.pos||9)||b.p-a.p);
     const titulo=C.fase==='largada'?(C.tempo>1?'Largada em '+Math.ceil(C.tempo-1):'JÁ!'):C.fase==='corrida'?(C.chegada.length?'🏆 '+C.chegada[0].nome+' venceu!':'Volta '+Math.min(VOLTAS,1+Math.floor(ordem[0].p/6.2832))+' de '+VOLTAS):'Pit stop: '+Math.ceil(C.tempo)+'s';
@@ -4615,6 +4673,7 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'5.7',itens:['🎄 Clima de Natal: neve, luzinhas, árvore com presentes, gorrinhos e sinos. Dá para desligar em Reino.']},
   {v:'5.6',itens:['🚗 As formigas de corrida agora pilotam carros de rally, na vista de cima e no 3D.']},
   {v:'5.5',itens:['🍃 Vento com rajadas: o mato balança, entorta quando os bichos passam e folhas voam pelo mapa.']},
   {v:'5.4',itens:['🏁 Corrida em 3D! Vá até a pista e toque em “Ver em 3D”. Há três câmeras: atrás da líder, TV e drone.']},
