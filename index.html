@@ -2212,25 +2212,167 @@ function semente(n){ return ()=>{ n=(n+0x6D2B79F5)|0; let t=Math.imul(n^(n>>>15)
 let mapa=null;
 /* ---------- pista de corrida de insetos ---------- */
 function naPista(x,y){ return ((x-PISTA.x)/(PISTA.rx+160))**2+((y-PISTA.y)/(PISTA.ry+200))**2<1; }
+/* chão, bordas e cenário parados: pintados uma vez por estação */
+const PL={w:2200,h:1640,cx:1100,cy:880,L:240};
+let pistaTex=null;
+/* ponto da borda irregular: d = quanto entra para dentro da pista, a = ângulo */
+function bordaPista(d,a){
+  const k=Math.sin(a*5+d*.031)*9+Math.sin(a*11+d*.017)*6+Math.sin(a*23+d)*3, largada=Math.min(1,Math.abs(a-1.5708)*5);
+  return [Math.cos(a)*(PISTA.rx-d+k*largada), Math.sin(a)*(PISTA.ry-d+k*largada)];
+}
+function buildPista(est){
+  const res=Math.min(SCALE,1.4), c=document.createElement('canvas'); c.width=Math.round(PL.w*res); c.height=Math.round(PL.h*res);
+  const g=c.getContext('2d'); g.setTransform(res,0,0,res,PL.cx*res,PL.cy*res); g.lineCap='round'; g.lineJoin='round';
+  const {rx,ry}=PISTA, L=PL.L, TAU=6.283, F=FOLHAS[est];
+  const caminho=(d,volta)=>{ for(let i=0;i<=220;i++){ const a=(volta?220-i:i)/220*TAU, p=bordaPista(d,a); i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]); } g.closePath(); };
+  const anel=(d0,d1)=>{ g.beginPath(); caminho(d0); caminho(d1,true); };
+  const noAnel=(d0,d1)=>{ const a=rnd(0,TAU), p=bordaPista(rnd(d0,d1),a); return [p[0],p[1],a]; };
+  const tang=a=>Math.atan2(Math.cos(a)*(ry-L/2),-Math.sin(a)*(rx-L/2));
+  const folhaSeca=(x,y,r)=>{ const an=rnd(0,TAU), cor=['#8a5a22','#b0752c','#6f4a1f','#9c8a36',F[2]][ri(0,4)];
+    oval(g,x+3,y+4,r,r*.45,'rgba(25,12,4,.32)',an); oval(g,x,y,r,r*.45,cor,an); line2(g,'rgba(55,30,8,.6)',.9,x-Math.cos(an)*r*1.25,y-Math.sin(an)*r*1.25,x+Math.cos(an)*r*.8,y+Math.sin(an)*r*.8);
+    for(let i=-1;i<=1;i++) for(const s of [-1,1]){ const bx=x+Math.cos(an)*r*i*.45, by=y+Math.sin(an)*r*i*.45; line2(g,'rgba(55,30,8,.35)',.5,bx,by,bx+Math.cos(an+s*.8)*r*.4,by+Math.sin(an+s*.8)*r*.4); } };
+  const cogumelo=(x,y,r)=>{ oval(g,x+r*.5,y+r*.6,r,r*.5,'rgba(20,10,3,.35)'); line2(g,'#e8dcc0',r*.55,x,y+r*.6,x,y-r*.3);
+    const cor=['#b3261e','#c96a1b','#8a5a34'][ri(0,2)]; g.fillStyle=cor; g.beginPath(); g.ellipse(x,y-r*.35,r,r*.75,0,3.1416,TAU); g.closePath(); g.fill();
+    oval(g,x-r*.35,y-r*.8,r*.35,r*.14,'rgba(255,235,210,.45)',-.4); for(let i=0;i<4;i++) oval(g,x+rnd(-.65,.65)*r,y-rnd(.45,.85)*r,r*.11,r*.08,'#fff3dc'); };
+
+  /* terra revirada em volta, sumindo no chão */
+  for(const [d,al] of [[-70,.1],[-48,.16],[-28,.24],[-12,.34]]){ anel(d,L-d); g.fillStyle='rgba(58,38,20,'+al+')'; g.fill(); }
+  /* leito de terra batida */
+  anel(0,L); g.fillStyle='#8b6540'; g.fill();
+  g.save(); anel(0,L); g.clip();
+  for(let i=0;i<900;i++){ const [x,y]=noAnel(0,L), r=rnd(14,46); oval(g,x,y,r,r*.6,['rgba(196,154,100,.13)','rgba(70,44,22,.12)','rgba(160,100,55,.11)'][ri(0,2)],rnd(0,3)); }
+  for(const d of [0,L]){ anel(d-14,d+14); g.fillStyle='rgba(40,22,8,.3)'; g.fill(); }
+  for(let i=0;i<17000;i++){ const [x,y]=noAnel(0,L); grain(g,x,y,Math.random()<.02?rnd(2.5,5):rnd(.6,1.9),SOIL.own[ri(0,5)],rnd(.8,1.35)); }
+  /* sulcos e pegadas das corredoras */
+  for(let k=0;k<4;k++){ const d=30+k*60;
+    for(const [w,cor] of [[22,'rgba(225,188,132,.10)'],[9,'rgba(225,188,132,.12)']]){ g.beginPath(); for(let i=0;i<=200;i++){ const a=i/200*TAU, p=bordaPista(d+Math.sin(a*9+k*2)*9,a); g.lineTo(p[0],p[1]); } g.strokeStyle=cor; g.lineWidth=w; g.stroke(); }
+    for(let i=0;i<190;i++){ const a=i/190*TAU+rnd(-.01,.01), p=bordaPista(d+Math.sin(a*7+k)*11,a), t=tang(a), nx=-Math.sin(t), ny=Math.cos(t);
+      for(const s of [-1,1]) for(let q=0;q<2;q++) oval(g,p[0]+nx*s*(6+q*2)+Math.cos(t)*(q*5+s*2),p[1]+ny*s*(6+q*2)+Math.sin(t)*(q*5+s*2),2,1.1,'rgba(45,25,10,.42)',t+s*.5); } }
+  /* rachaduras */
+  for(let i=0;i<70;i++){ let [x,y]=noAnel(20,L-20), a=rnd(0,TAU); g.strokeStyle='rgba(40,22,8,.4)'; g.lineWidth=rnd(.6,1.4); g.beginPath(); g.moveTo(x,y); for(let k=0;k<5;k++){ a+=rnd(-.8,.8); x+=Math.cos(a)*9; y+=Math.sin(a)*7; g.lineTo(x,y); } g.stroke(); }
+  /* poças de lama */
+  for(const [a,d,r] of [[.55,80,46],[2.5,165,58],[3.9,70,38],[5.3,150,50]]){ const [x,y]=bordaPista(d,a);
+    for(const [m,cor] of [[1.35,'rgba(60,38,18,.45)'],[1,'#4a3420'],[.72,est===3?'#aebfc6':'#62604a']]){ g.fillStyle=cor; g.beginPath(); for(let i=0;i<=40;i++){ const b=i/40*TAU, k=1+.2*Math.sin(b*3+a)+.12*Math.sin(b*5+d); g.lineTo(x+Math.cos(b)*r*m*k,y+Math.sin(b)*r*.55*m*k); } g.fill(); }
+    for(let i=0;i<14;i++) grain(g,x+rnd(-r,r)*1.3,y+rnd(-r,r)*.75,rnd(1.5,4),SOIL.own[ri(0,5)],rnd(.7,1));
+    oval(g,x-r*.2,y-r*.1,r*.32,r*.06,'rgba(225,240,245,.55)',-.2); }
+  for(let i=0;i<90;i++){ const [x,y]=noAnel(10,L-10); folhaSeca(x,y,rnd(5,11)); }
+  for(let i=0;i<45;i++){ const [x,y]=noAnel(8,L-8); stone(g,x,y,rnd(2.5,6)); }
+  g.restore();
+  /* raízes atravessando */
+  for(const [a,d0,d1] of [[1.05,-20,105],[2.15,L+20,130],[4.45,-25,95],[5.9,L+25,150]]){
+    const p=bordaPista(d0,a), q=bordaPista(d1,a+.05); galho(g,p[0],p[1],q[0],q[1],13);
+    for(let i=0;i<3;i++){ const k=rnd(.3,.85), x=p[0]+(q[0]-p[0])*k, y=p[1]+(q[1]-p[1])*k; galho(g,x,y,x+rnd(-32,32),y+rnd(-32,32),4); } }
+
+  /* largada e chegada feita de pedrinhas claras e escuras */
+  for(let i=0;i<3;i++) for(let j=0;j<12;j++){ const x=-20+i*20, y=ry-L+10+j*20, claro=(i+j)%2===0;
+    oval(g,x+2,y+3,10,9,'rgba(20,10,3,.4)'); oval(g,x,y,9.5,8.6,claro?'#e9dfc6':'#2e2218',rnd(0,3)); oval(g,x-3,y-3,3.4,2.4,claro?'rgba(255,255,255,.7)':'rgba(255,225,190,.22)'); }
+
+  /* miolo: mato fechado */
+  g.beginPath(); caminho(L); g.fillStyle=F[0]; g.fill();
+  g.save(); g.beginPath(); caminho(L); g.clip();
+  const dentro=()=>{ const a=rnd(0,TAU), k=Math.sqrt(Math.random()); return [Math.cos(a)*(rx-L)*k,Math.sin(a)*(ry-L)*k]; };
+  for(let i=0;i<700;i++){ const [x,y]=dentro(), r=rnd(16,48); oval(g,x,y,r,r*.65,[F[1],F[0],'#3b2a17',F[2]][ri(0,3)].concat('8c'),rnd(0,3)); }
+  for(let i=0;i<3200;i++){ const [x,y]=dentro(); line2(g,F[ri(1,3)],rnd(.8,1.6),x,y,x+rnd(-5,5),y-rnd(5,13)); }
+  /* lagoa com vitórias-régias */
+  const lx=-350, ly=45;
+  for(const [m,cor] of [[1.2,'#54402a'],[1.08,'#8b744d'],[1,est===3?'#9db8c6':'#2c5f66'],[.72,est===3?'#c4d8e2':'#1f4a55']]){ g.fillStyle=cor; g.beginPath(); for(let i=0;i<=60;i++){ const a=i/60*TAU, k=1+.09*Math.sin(a*3+1)+.05*Math.sin(a*7); g.lineTo(lx+Math.cos(a)*170*m*k,ly+Math.sin(a)*105*m*k); } g.fill(); }
+  for(let i=0;i<22;i++){ const x=lx+rnd(-130,110), y=ly+rnd(-70,70); line2(g,'rgba(220,245,255,.35)',1.4,x,y,x+rnd(10,30),y); }
+  for(let i=0;i<7;i++){ const x=lx+rnd(-105,105), y=ly+rnd(-55,55), r=rnd(13,23), a=rnd(0,TAU); oval(g,x+4,y+5,r,r*.66,'rgba(5,20,20,.4)'); g.fillStyle=F[2]; g.beginPath(); g.moveTo(x,y); g.ellipse(x,y,r,r*.66,0,a,a+5.7); g.fill();
+    if(i%3===0&&est!==3) for(let p=0;p<6;p++) oval(g,x+Math.cos(p*1.047)*5,y+Math.sin(p*1.047)*3.4,5,2.4,'#f6b7d2',p*1.047); if(i%3===0&&est!==3) oval(g,x,y,3,2.4,'#fde047'); }
+  for(let i=0;i<60;i++){ const a=rnd(0,TAU), x=lx+Math.cos(a)*rnd(172,200), y=ly+Math.sin(a)*rnd(106,128); i%3?capim(g,x,y,rnd(16,30),est):stone(g,x,y,rnd(5,13)); }
+  /* tronco oco caído */
+  const tx=340, ty=70;
+  oval(g,tx+14,ty+34,215,30,'rgba(15,8,2,.45)');
+  line2(g,'#3c2817',62,tx-180,ty+18,tx+170,ty-18); line2(g,'#5d4027',46,tx-180,ty+12,tx+170,ty-24);
+  for(let i=0;i<260;i++){ const k=Math.random(), x=tx-180+350*k, y=ty+14-36*k+rnd(-24,26); line2(g,['#2e1d0f','#7d5a37','#94704a'][ri(0,2)],rnd(.8,2.4),x,y,x+rnd(8,26),y-rnd(.5,3)); }
+  oval(g,tx-180,ty+18,22,32,'#3c2817',-.1); oval(g,tx-181,ty+18,18,27,'#c29a68',-.1); oval(g,tx-182,ty+19,12,19,'#1c1006',-.1);
+  for(let i=0;i<34;i++){ const k=rnd(.1,1); oval(g,tx-180+350*k,ty-6-36*k+rnd(-7,7),rnd(5,14),rnd(3,7),F[ri(2,3)],-.1); }
+  for(let i=0;i<9;i++) cogumelo(tx-150+i*34+rnd(-12,12),ty+44-i*3.6+rnd(-6,10),rnd(9,19));
+  for(let i=0;i<46;i++){ const [x,y]=dentro(); if(((x-lx)/210)**2+((y-ly)/140)**2<1||Math.abs(x)<230&&y<0) continue; i%5===0?cogumelo(x,y,rnd(8,15)):i%5===1?stone(g,x,y,rnd(8,20)):folhagem(g,x,y,rnd(18,34),est); }
+  g.restore();
+
+  /* bordas selvagens: pedras, galhos, moitas e capim */
+  for(const [d,n] of [[-14,150],[L+8,110]]) for(let i=0;i<n;i++){
+    const a=i/n*TAU+rnd(-.012,.012); if(Math.abs(a-1.5708)<.07) continue;
+    const [x,y]=bordaPista(d+rnd(-8,8),a), sorte=i%7;
+    if(sorte===0) folhagem(g,x,y,rnd(20,32),est);
+    else if(sorte===1||sorte===4) capim(g,x,y+8,rnd(22,40),est);
+    else if(sorte===2){ const t=tang(a); galho(g,x-Math.cos(t)*26,y-Math.sin(t)*26,x+Math.cos(t)*26,y+Math.sin(t)*26,rnd(6,10)); }
+    else if(sorte===6&&i%3===0) cogumelo(x,y,rnd(8,13));
+    else { stone(g,x,y,rnd(10,19)); stone(g,x+rnd(-18,18),y+rnd(-10,14),rnd(4,8)); }
+    if(Math.random()<.5) capim(g,x+rnd(-16,16),y+rnd(0,18),rnd(10,20),est); }
+
+  /* arquibancada de troncos */
+  for(let f=0;f<3;f++){ const y=-ry-176+f*50, w=430-(2-f)*25;
+    oval(g,10,y+30,w+20,18,'rgba(15,8,2,.4)');
+    line2(g,'#3c2817',40,-w,y+10,w,y+10); line2(g,'#6b4a2d',28,-w,y+6,w,y+6); line2(g,'rgba(190,150,100,.45)',7,-w,y-3,w,y-3);
+    for(let i=0;i<220;i++){ const x=rnd(-w,w), yy=y+10+rnd(-16,17); line2(g,Math.random()<.6?'#2e1d0f':'#8d6a44',rnd(.8,2),x,yy,x+rnd(6,24),yy+rnd(-1.5,1.5)); }
+    for(const s of [-1,1]){ oval(g,s*w,y+10,13,20,'#3c2817'); oval(g,s*w,y+10,10,16,'#c9a270'); for(const r of [7,4,1.5]){ g.strokeStyle='#8a6238'; g.lineWidth=.9; g.beginPath(); g.ellipse(s*w,y+10,r*.65,r,0,0,TAU); g.stroke(); } }
+    for(let i=0;i<14;i++) oval(g,rnd(-w,w),y+rnd(12,24),rnd(5,12),rnd(2,5),F[ri(1,3)]); }
+  for(let i=0;i<22;i++){ const s=i%2?1:-1; folhagem(g,s*rnd(440,500),-ry-rnd(50,170),rnd(20,34),est); }
+
+  /* placa de madeira entalhada */
+  const py=-118;
+  for(const s of [-1,1]){ galho(g,s*170,py+92,s*165,py-10,18); capim(g,s*170,py+98,34,est); }
+  oval(g,8,py+54,235,16,'rgba(15,8,2,.35)');
+  const tabua=(m,cor)=>{ g.fillStyle=cor; g.beginPath(); for(const [x,y] of [[-228,-38],[-120,-46],[10,-40],[130,-47],[226,-36],[212,-8],[232,20],[220,42],[100,47],[-30,41],[-140,48],[-224,38],[-212,6]]) g.lineTo(x*m,py+y*m); g.closePath(); g.fill(); };
+  tabua(1.04,'#2e1d0f'); tabua(1,'#8a6238');
+  for(let i=0;i<90;i++){ const x=rnd(-205,185), y=py+rnd(-36,36); line2(g,Math.random()<.5?'rgba(50,28,10,.45)':'rgba(215,170,110,.35)',rnd(.8,1.8),x,y,x+rnd(10,34),y+rnd(-2,2)); }
+  g.textAlign='center'; g.textBaseline='middle'; g.font='900 40px Georgia,serif';
+  g.fillStyle='rgba(255,226,170,.55)'; g.fillText('CORRIDA DE INSETOS',2,py+3,410); g.fillStyle='#2b1807'; g.fillText('CORRIDA DE INSETOS',0,py,410); g.textBaseline='alphabetic';
+  for(const s of [-1,1]) for(let i=0;i<7;i++) oval(g,s*(205+rnd(-22,18)),py-38+rnd(-8,10),rnd(8,13),rnd(4,6),F[ri(1,3)],rnd(0,3));
+  return {c,est};
+}
+/* corredoras que dão voltas na pista */
+const CORREDORAS=[['ant',34,.115,0],['beetle',86,.098,1.4],['grilo',140,.128,2.7],['ant2',198,.105,4.1],['louva',112,.088,5.3]];
 function drawPista(){
-  const {x,y,rx,ry}=PISTA;
-  if(S.cam.x+W/Z<x-rx-150||S.cam.x>x+rx+150||S.cam.y+VH/Z<y-ry-250||S.cam.y>y+ry+150) return;
-  const elipse=(a,b,cor,w,traco)=>{ ctx.beginPath(); ctx.ellipse(x,y,a,b,0,0,6.283); if(w){ ctx.strokeStyle=cor; ctx.lineWidth=w; ctx.setLineDash(traco||[]); ctx.stroke(); ctx.setLineDash([]); } else { ctx.fillStyle=cor; ctx.fill(); } };
-  const L=240;
-  elipse(rx+30,ry+30,'#5b452c');
-  elipse(rx,ry,'#c49a62');
-  elipse(rx-L,ry-L,'#5f8a3a');
-  for(const d of [0,L]){ elipse(rx-d,ry-d,'#fff',14); elipse(rx-d,ry-d,'#c62f2f',14,[40,40]); }
-  for(let k=1;k<4;k++) elipse(rx-k*L/4,ry-k*L/4,'rgba(255,255,255,.6)',3,[22,20]);
-  /* largada e chegada, em xadrez */
-  for(let i=0;i<4;i++) for(let j=0;j<L/20;j++){ ctx.fillStyle=(i+j)%2?'#111':'#fff'; ctx.fillRect(x-40+i*20,y+ry-L+j*20,20,20); }
-  /* arquibancada com torcida */
-  for(let f=0;f<4;f++){ ctx.fillStyle=f%2?'#7a5530':'#8d6439'; ctx.fillRect(x-420,y-ry-200+f*34,840,34);
-    for(let i=0;i<34;i++){ const pulo=Math.max(0,Math.sin(S.t*5+i*1.7+f))*5; oval(ctx,x-405+i*24.5,y-ry-184+f*34-pulo,6,8,['#f59e0b','#ef4444','#38bdf8','#a855f7','#84cc16'][(i*3+f)%5]); } }
-  /* bandeiras */
-  for(const bx of [-520,-60,60,520]){ const by=Math.abs(bx)<100?y+ry+10:y-ry-40; line('#eee',5,[x+bx,by,x+bx,by-110]); ctx.fillStyle=bx<0?'#ef4444':'#facc15'; const o=Math.sin(S.t*4+bx)*8; ctx.beginPath(); ctx.moveTo(x+bx,by-110); ctx.lineTo(x+bx+52,by-96+o); ctx.lineTo(x+bx,by-80); ctx.fill(); }
-  ctx.textAlign='center'; ctx.font='bold 54px ui-sans-serif'; ctx.fillStyle='#fff'; ctx.strokeStyle='#000'; ctx.lineWidth=7;
-  ctx.strokeText('🏁 Corrida de Insetos',x,y+12); ctx.fillText('🏁 Corrida de Insetos',x,y+12); ctx.textAlign='left';
+  const {x,y,rx,ry}=PISTA, L=PL.L;
+  if(S.cam.x+W/Z<x-PL.cx||S.cam.x>x+PL.cx||S.cam.y+VH/Z<y-PL.cy||S.cam.y>y+PL.h-PL.cy) return;
+  if(!pistaTex||pistaTex.est!==S.season) pistaTex=buildPista(S.season);
+  ctx.drawImage(pistaTex.c,x-PL.cx,y-PL.cy,PL.w,PL.h);
+  const t=S.t, ve=(px,py)=>px>S.cam.x-90&&px<S.cam.x+W/Z+90&&py>S.cam.y-90&&py<S.cam.y+VH/Z+150;
+  /* brilho da água */
+  for(let i=0;i<3;i++){ const k=(t*.35+i/3)%1; ctx.strokeStyle='rgba(220,245,255,'+(.45*(1-k))+')'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.ellipse(x-390+i*45,y+30+i*20,8+k*30,4+k*15,0,0,6.283); ctx.stroke(); }
+  /* torcida de insetos */
+  for(let f=0;f<3;f++) for(let i=0;i<14;i++){
+    const px=x-364+i*56+(f%2)*16, py=y-ry-180+f*50-Math.max(0,Math.sin(t*6+i*1.9+f*2.3))*9;
+    if(!ve(px,py)) continue;
+    const tipo=(i*3+f*5)%7, a={x:px,y:py,ang:1.5708+Math.sin(t*3+i+f)*.3,ph:t*7+i,hp:1,max:1,hit:0,enter:0};
+    ctx.save(); ctx.translate(px,py); ctx.scale(1.35,1.35); a.x=0; a.y=0;
+    if(tipo===2) drawBeetle(a);
+    else if(tipo===4) drawCreature(a,'grilo',.8);
+    else { a.role=['forager','soldier','nurse','digger'][(i+f)%4]; drawAnt(a); }
+    ctx.restore(); }
+  /* corredoras */
+  for(const [tipo,d,vel,fase] of CORREDORAS){
+    const a=fase+t*vel*2.2+Math.sin(t*.7+fase*3)*.09, m=((a%6.283)+6.283)%6.283, p=bordaPista(d+Math.sin(a*6+fase)*10,m), q=bordaPista(d+Math.sin((a+.01)*6+fase)*10,m+.01);
+    const px=x+p[0], py=y+p[1], ang=Math.atan2(q[1]-p[1],q[0]-p[0]);
+    if(!ve(px,py)) continue;
+    for(let i=1;i<7;i++){ const o=(t*2+i*.17)%1; oval(ctx,px-Math.cos(ang)*(20+i*9)+Math.sin(i*7+t*9)*5,py-Math.sin(ang)*(20+i*9)+Math.cos(i*5+t*8)*5,3+o*7,2+o*5,'rgba(205,170,120,'+(.34*(1-o))+')'); }
+    ctx.save(); ctx.translate(px,py); ctx.scale(2.7,2.7);
+    const b={x:0,y:0,ang,ph:t*24+fase,hp:1,max:1,hit:0,enter:0,hunter:false};
+    if(tipo==='beetle') drawBeetle(b);
+    else if(tipo==='grilo'||tipo==='louva') drawCreature(b,tipo,1);
+    else { b.role=tipo==='ant'?'forager':'soldier'; drawAnt(b); }
+    ctx.restore(); }
+  /* arco de cipó da largada */
+  const topo=y+ry-L-6, base=y+ry+14;
+  for(const py of [topo,base]){ oval(ctx,x+7,py+4,18,7,'rgba(20,10,3,.4)'); line('#33210f',11,[x,py,x,py-92]); line('#8a6642',4,[x-2,py,x-2,py-90]); }
+  const cipo=k=>[x+Math.sin(k*3.1416)*(14+Math.sin(t*2)*4), topo-92+(base-topo)*k];
+  ctx.strokeStyle='#355020'; ctx.lineWidth=4; ctx.beginPath(); for(let i=0;i<=20;i++){ const p=cipo(i/20); ctx.lineTo(p[0],p[1]); } ctx.stroke();
+  for(let i=1;i<12;i++){ const p=cipo(i/12), o=Math.sin(t*4+i)*4; ctx.fillStyle=['#7cb342','#d9a441','#c0562b'][i%3]; ctx.beginPath(); ctx.moveTo(p[0],p[1]-7); ctx.quadraticCurveTo(p[0]+30+o,p[1]-2,p[0]+38+o,p[1]+9); ctx.quadraticCurveTo(p[0]+14,p[1]+14,p[0],p[1]+7); ctx.fill(); line('rgba(40,30,8,.5)',1,[p[0],p[1],p[0]+34+o,p[1]+8]); }
+  /* bandeiras de folha */
+  for(const [bx,by] of [[-500,-ry-30],[500,-ry-30],[-760,330],[760,330]]){ const px=x+bx, py=y+by, o=Math.sin(t*4+bx)*7;
+    line('#4a321d',6,[px,py,px,py-100]); ctx.fillStyle=bx<0?'#6e9e35':'#c9782a'; ctx.beginPath(); ctx.moveTo(px,py-102); ctx.quadraticCurveTo(px+34,py-118+o,px+64,py-88+o); ctx.quadraticCurveTo(px+30,py-70+o,px,py-70); ctx.fill(); line('rgba(40,30,8,.55)',1.4,[px,py-86,px+56,py-89+o]); }
+  /* tochas */
+  for(const [tx,ty] of [[-455,-ry-4],[455,-ry-4],[-110,ry+44],[110,ry+44],[-rx-40,0],[rx+40,0]]){ const px=x+tx, py=y+ty, f=Math.sin(t*13+tx)*3+Math.sin(t*23+ty)*2;
+    line('#33210f',7,[px,py,px,py-54]); oval(ctx,px,py-56,8,5,'#5b3a1e');
+    const gr=ctx.createRadialGradient(px,py-66,2,px,py-66,46+S.night*50); gr.addColorStop(0,'rgba(255,170,60,'+(.3+S.night*.35)+')'); gr.addColorStop(1,'rgba(255,120,30,0)'); ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(px,py-66,46+S.night*50,0,6.283); ctx.fill();
+    oval(ctx,px+f*.3,py-68,6.5,13+f,'#f97316'); oval(ctx,px+f*.15,py-64,3.5,8+f*.5,'#fde047'); }
+  /* borboletas de dia, vaga-lumes à noite */
+  for(let i=0;i<14;i++){ const px=x+Math.sin(t*.23+i*2.4)*(160+i*28), py=y+40+Math.cos(t*.31+i*1.7)*(70+i*11);
+    if(S.night>.4){ const b=.5+.5*Math.sin(t*3+i*2); oval(ctx,px,py,9,9,'rgba(190,255,90,'+(.18*b)+')'); oval(ctx,px,py,2.2,2.2,'rgba(235,255,150,'+(.4+.6*b)+')'); }
+    else if(i<6&&S.season!==3){ const a=Math.abs(Math.sin(t*11+i)); for(const s of [-1,1]) oval(ctx,px+s*5*a,py,6*a+1,4.5,['#f59e0b','#e8e0ff','#38bdf8'][i%3],s*.5); line('#22150a',1.6,[px,py-4,px,py+4]); } }
 }
 function montarMapa(){
   const key=S.nests.map(n=>(n.x|0)+','+(n.y|0)).join(';');
@@ -3717,6 +3859,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'3.6',itens:['🌿 Pista de corrida selvagem: terra batida com pegadas, lama, raízes, pedras e mato.','🐜 Insetos correndo na pista e torcendo em troncos caídos.','🔥 Tochas, lagoa, cogumelos e vaga-lumes à noite.']},
   {v:'3.5',itens:['🗺️ Mapa maior.','🏁 Pista de corrida de insetos. Vá até ela em Reino, “Pista de corrida”.']},
   {v:'3.4',itens:['🔥👁🏠 Fúria, Seguir exército e Casa agora ficam no canto de baixo, à esquerda.']},
   {v:'3.3',itens:['🐞 Chefões agora têm seis ajudantes pequenos.','↔️ Mais espaço entre as formigas e o chefão na briga.']},
@@ -3790,7 +3933,7 @@ setTimeout(()=>{
 function capa(){if(n)return;n=1;i.classList.add('fim');c.classList.add('ir');setTimeout(function(){i.remove()},700)}
 i.onclick=capa;setTimeout(capa,5000);
 c.onclick=function(){c.classList.add('fim');setTimeout(function(){c.remove()},800)}})();</script>
-<div id="sobre" hidden><h2>Formigueiro Castelo</h2><p>Versão 3.5<br>© 2026 MasterLotus<br>Criador: Carlos Pereira Sales<br>Desenvolvido com a ajuda de Claude (Anthropic)</p><h3>Privacidade</h3><p>O jogo não coleta nem compartilha dados pessoais, não tem anúncios e funciona sem internet. Quando há conexão, busca atualizações no GitHub. O progresso é salvo somente neste aparelho.</p><button>Fechar</button></div>
+<div id="sobre" hidden><h2>Formigueiro Castelo</h2><p>Versão 3.6<br>© 2026 MasterLotus<br>Criador: Carlos Pereira Sales<br>Desenvolvido com a ajuda de Claude (Anthropic)</p><h3>Privacidade</h3><p>O jogo não coleta nem compartilha dados pessoais, não tem anúncios e funciona sem internet. Quando há conexão, busca atualizações no GitHub. O progresso é salvo somente neste aparelho.</p><button>Fechar</button></div>
 <style>#sobre{position:fixed;inset:0;z-index:2147483000;background:#141311;color:#e8e3db;padding:32px 24px;overflow:auto;text-align:center;line-height:1.6}#sobre[hidden]{display:none}#sobre p{margin:12px 0 20px}#sobre button{padding:10px 28px}</style>
 <script>(function(){var t=document.getElementById('sobre'),h=document.getElementById('hdr'),b=document.createElement('button');b.textContent='ℹ Sobre';b.onclick=function(){t.hidden=false};h.appendChild(b);t.querySelector('button').onclick=function(){t.hidden=true}})();</script>
 </body></html>
