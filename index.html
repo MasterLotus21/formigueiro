@@ -4000,62 +4000,53 @@ function pos(ev){
   const t=cv.style.transform; if(t) cv.style.transform='none';
   const r=cv.getBoundingClientRect(); if(t) cv.style.transform=t;
   let x=ev.clientX-r.left, y=ev.clientY-r.top;
-  if(tresD){ /* desfaz a inclinação para o toque cair no lugar certo */
-    const X=x-r.width/2, Y=y-r.height/2, co=Math.cos(ANG3D), se=Math.sin(ANG3D);
+  if(p3D){ /* desfaz a inclinação para o toque cair no lugar certo */
+    const X=x-r.width/2, Y=y-r.height/2, co=Math.cos(ang3D), se=Math.sin(ang3D);
     const v=Y*FOCO/(FOCO*co+Y*se), u=X*(FOCO-v*se)/FOCO;
-    x=u/ESC3D+r.width/2; y=v/ESC3D+r.height/2; }
+    x=u/esc3D+r.width/2; y=v/esc3D+r.height/2; }
   return {x:x*(W/r.width), y:y*(VH/r.height)};
 }
-/* teste 3D: câmera inclinada em perspectiva */
-const ANG3D=30*Math.PI/180, FOCO=1100, ESC3D=.9;
-let tresD=false;
-/* céu animado atrás do mapa inclinado */
+/* 3D: câmera inclinada; o mapa é ampliado o bastante para cobrir a tela toda */
+const ANGMAX=22*Math.PI/180, FOCO=1400, DUR3D=700;
+let tresD=false, ang3D=0, esc3D=1, p3D=0, anim3D=0;
 const estilo=document.createElement('style');
-estilo.textContent=`#cv{position:relative;z-index:1}
-#ceu{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;display:none;--h:22%;background:linear-gradient(#3f7fc4,#a9d4ef var(--h),#6d5a3c var(--h),#2b2318)}
-#ceu.noite{background:linear-gradient(#050a1f,#27365f var(--h),#2a2433 var(--h),#0e0c12)}
-#ceu i{position:absolute;display:block}
-#ceu .nuvem{width:110px;height:30px;border-radius:30px;background:#fff;opacity:.85;left:-160px;animation:passar linear infinite}
-#ceu .nuvem:before,#ceu .nuvem:after{content:'';position:absolute;border-radius:50%;background:inherit}
-#ceu .nuvem:before{width:52px;height:52px;left:18px;top:-25px}
-#ceu .nuvem:after{width:38px;height:38px;right:18px;top:-16px}
-#ceu.noite .nuvem{background:#59668c;opacity:.7}
-#ceu .astro{width:46px;height:46px;border-radius:50%;right:12%;top:calc(var(--h) - 105px);background:#ffe27a;box-shadow:0 0 40px 14px rgba(255,220,100,.55)}
-#ceu.noite .astro{background:#eef1ff;box-shadow:0 0 26px 8px rgba(200,215,255,.4)}
-#ceu .estrela{width:2px;height:2px;border-radius:2px;background:#fff;display:none;animation:piscar 2.4s ease-in-out infinite}
-#ceu.noite .estrela{display:block}
-#ceu .monte{left:-5%;width:110%;height:54px;top:calc(var(--h) - 52px);background:#3f6b45;clip-path:polygon(0 100%,0 60%,14% 15%,27% 70%,43% 30%,58% 75%,74% 5%,88% 55%,100% 25%,100% 100%)}
-#ceu.noite .monte{background:#151d30}
-@keyframes passar{to{transform:translateX(calc(100vw + 320px))}}
-@keyframes piscar{50%{opacity:.15}}`;
+estilo.textContent='#cv{position:relative;z-index:1;transform-origin:50% 50%}#stage{overflow:hidden}';
 document.head.appendChild(estilo);
-const ceu=document.createElement('div'); ceu.id='ceu';
-{ let h=''; for(let i=0;i<36;i++) h+='<i class="estrela" style="left:'+(i*37%100)+'%;top:'+(i*13%21)+'%;animation-delay:-'+(i%7)*.4+'s"></i>';
-  h+='<i class="astro"></i>';
-  [[7,48,0,1],[13,70,25,.75],[18,58,41,.9],[4,90,66,.6],[15,80,12,.55]].forEach(([t,d,at,e])=>h+='<i class="nuvem" style="top:'+t+'%;animation-duration:'+d+'s;animation-delay:-'+at+'s;scale:'+e+'"></i>');
-  ceu.innerHTML=h+'<i class="monte"></i>'; }
-cv.parentNode.insertBefore(ceu,cv);
-function atualizarCeu(){
-  ceu.style.display=tresD?'block':'none'; if(!tresD) return;
-  const v=-cv.offsetHeight*ESC3D/2, y=v*Math.cos(ANG3D)*FOCO/(FOCO-v*Math.sin(ANG3D));
-  ceu.style.setProperty('--h',Math.round(cv.offsetTop+cv.offsetHeight/2+y+2)+'px');
-  const hora=document.getElementById('s-clock');
-  ceu.classList.toggle('noite',!!hora&&/noite|madrugada/i.test(hora.textContent));
+function escalaCheia(){
+  const st=$('stage'), hw=cv.offsetWidth/2, hh=cv.offsetHeight/2;
+  if(!hw||!hh) return 1.25;
+  const cx=cv.offsetLeft+hw, cy=cv.offsetTop+hh;
+  const lado=Math.max(cx,st.clientWidth-cx), cima=Math.max(cy,hh), baixo=Math.max(st.clientHeight-cy,hh);
+  const co=Math.cos(ANGMAX), se=Math.sin(ANGMAX);
+  return 1.01*Math.max(1,
+    cima*FOCO/(hh*(FOCO*co-cima*se)),
+    baixo*FOCO/(hh*(FOCO*co+baixo*se)),
+    lado*FOCO/(hw*FOCO-lado*hh*se));
 }
-setInterval(atualizarCeu,2000);
-function ligar3D(sim){
-  tresD=sim;
-  cv.style.transform=sim?'perspective('+FOCO+'px) rotateX(30deg) scale('+ESC3D+')':'';
-  cv.style.boxShadow=sim?'0 30px 40px rgba(0,0,0,.7)':'';
-  b3d.textContent=sim?'2D':'3D';
-  atualizarCeu();
+function aplicar3D(){
+  ang3D=ANGMAX*p3D; esc3D=1+(escalaCheia()-1)*p3D;
+  cv.style.transform=p3D?'perspective('+FOCO+'px) rotateX('+ang3D+'rad) scale('+esc3D+')':'';
+}
+function ligar3D(sim,direto){
+  tresD=sim; b3d.textContent=sim?'2D':'3D';
   try{ localStorage.setItem('formigueiro3d',sim?'1':''); }catch(e){}
+  cancelAnimationFrame(anim3D);
+  const de=p3D, para=sim?1:0;
+  if(direto){ p3D=para; aplicar3D(); return; }
+  let ini=null;
+  const passo=ts=>{ if(ini===null) ini=ts;
+    const k=Math.min(1,(ts-ini)/DUR3D), e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+    p3D=de+(para-de)*e; aplicar3D();
+    if(k<1) anim3D=requestAnimationFrame(passo); };
+  anim3D=requestAnimationFrame(passo);
 }
+if(window.ResizeObserver){ const ro=new ResizeObserver(()=>aplicar3D()); ro.observe($('stage')); ro.observe(cv); }
+window.addEventListener('resize',()=>aplicar3D());
 const b3d=document.createElement('button');
 b3d.style.cssText='position:fixed;z-index:25;left:8px;top:46%;width:46px;height:46px;border-radius:50%;border:2px solid #d9a441;background:rgba(24,20,15,.9);color:#ffd56a;font-weight:800;font-size:15px';
 b3d.onclick=()=>ligar3D(!tresD);
 document.body.appendChild(b3d);
-{ let salvo=''; try{ salvo=localStorage.getItem('formigueiro3d'); }catch(e){} ligar3D(!!salvo); }
+{ let salvo=''; try{ salvo=localStorage.getItem('formigueiro3d'); }catch(e){} ligar3D(!!salvo,true); }
 let drag=null, pinca=null;
 const dedos=new Map();
 cv.style.touchAction='none';
@@ -4282,6 +4273,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'5.0',itens:['🎥 Transição suave entre 2D e 3D.','🗺️ No 3D o mapa agora preenche a tela inteira.']},
   {v:'4.9',itens:['☁️ No modo 3D há céu animado com nuvens, sol, lua e montanhas.']},
   {v:'4.8',itens:['🧊 Teste: botão 3D inclina a câmera em perspectiva.']},
   {v:'4.7',itens:['🟢 Sangue dos insetos agora é verde-claro, e o dos cupins é branco.']},
