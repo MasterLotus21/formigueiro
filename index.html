@@ -140,7 +140,7 @@ const PHOTO='';
 
 const COL={forager:'#f59e0b',soldier:'#ef4444',digger:'#a855f7',scout:'#14b8a6',nurse:'#ec4899',cutter:'#84cc16',medic:'#38bdf8',elite:'#b91c1c',wasp:'#facc15',beetle:'#4ade80',dragon:'#22d3ee',rival:'#c2410c'};
 const COST={forager:5,soldier:9,digger:8,scout:7,nurse:7,cutter:11,medic:10,elite:14,wasp:20,beetle:18,dragon:22};
-const HPMAX={forager:20,soldier:55,digger:25,scout:20,nurse:18,cutter:30,medic:24,elite:120,wasp:90,beetle:110,dragon:80,rival:70};
+const HPMAX={forager:20,soldier:55,digger:25,scout:20,nurse:18,cutter:30,medic:24,elite:120,wasp:90,beetle:110,dragon:80,rival:70,child:14};
 const SPD={forager:46,soldier:54,digger:22,scout:62,nurse:20,cutter:42,medic:46,elite:62,wasp:92,beetle:44,dragon:85,rival:40};
 const ASIZE={elite:1.02,beetle:1.15,cutter:1.08,wasp:1.1,rival:1.05};
 const WAR={soldier:1,elite:1,wasp:1,beetle:1,dragon:1};
@@ -495,6 +495,31 @@ function turn(a,dx,dy,dt){
   let da=ta-(a.ang||0);
   while(da>Math.PI) da-=6.283; while(da<-Math.PI) da+=6.283;
   a.ang=(a.ang||0)+da*(1-Math.exp(-dt*14));
+}
+/* ---------- ciclo de vida: nascer, crescer, envelhecer e morrer (tempos em segundos de jogo) ---------- */
+const INFANCIA=360, VELHICE=180, vidaAdulta=()=>rnd(2400,3600);
+function cicloVida(dt){
+  S.natal=(S.natal??45)-dt;
+  if(S.natal<=0){ S.natal=150;
+    if(S.larvae>=1&&S.food>=10&&S.ants.length<S.cap&&S.ants.filter(a=>a.role==='child').length<4){
+      S.larvae-=1; S.food-=3; const a=spawnAnt('child',NEST.x+rnd(-30,30),NEST.y+rnd(25,50)); a.idade=0; msg('🍼 Nasceu uma formiguinha!'); } }
+  for(const a of S.ants){
+    if(a.merc) continue;
+    if(a.idade===undefined) a.idade=a.role==='child'?0:rnd(0,900);
+    a.idade+=dt;
+    if(a.role==='child'){
+      if(a.idade>=INFANCIA){ a.role=['forager','digger','nurse','cutter','scout','soldier'][ri(0,5)]; a.hp=a.max=HPMAX[a.role]; a.idade=0; a.fim=vidaAdulta(); msg('🎓 Uma formiguinha cresceu!'); }
+    } else { a.fim=a.fim||vidaAdulta(); if(a.idade>=a.fim){ a.morreu=true; msg('🍂 Uma formiga morreu de velhice.'); } }
+  }
+  S.ants=S.ants.filter(a=>!a.morreu);
+}
+/* perto das crianças, todo mundo fala direito */
+const FALA_CRIANCA=['Vamos brincar? 🎈','Quando eu crescer vou carregar folha! 🍃','Me conta uma história? 📖','Achei uma pedrinha! ✨','Tô com fome de mel 🍯'];
+const FALA_GENTIL=['Oi, pequenina! 😊','Cuidado onde pisa, tá? 🐜','Você está crescendo rápido! 🌱','Olha as crianças, vamos falar direito 🤫','Que dia bonito! ☀️','Depois eu conto uma história 📖'];
+function respeito(f){
+  const crianca=f.u.role==='child';
+  if(f.limpa||!(crianca||S.ants.some(a=>a.role==='child'&&d2(a,f.u)<320*320))) return;
+  const l=crianca?FALA_CRIANCA:FALA_GENTIL; f.txt=l[ri(0,l.length-1)]; f.limpa=true; f.briga=0;
 }
 function spawnAnt(role,x,y){
   const a={x,y,role,ang:rnd(0,6.283),ph:rnd(0,6),hp:HPMAX[role],max:HPMAX[role],carry:0,kind:'',wt:0,wx:x,wy:y,hit:0,cd:0,enter:0,lamp:0,stuckT:0,lx:x,ly:y};
@@ -886,6 +911,7 @@ function campo(dt){
 
   { const war=S.ants.filter(a=>WAR[a.role]), g=reserva(war.length); war.forEach((a,i)=>a.guarda=i<g); agrupar(dt); }
   updatePonte(dt);
+  cicloVida(dt);
   for(const a of S.ants) updateAnt(a,dt);
   if(S.seguir){ const c=exercito(), k=Math.min(1,dt*3); if(c){ S.cam.x+=(clamp(c.x-W/Z/2,0,WW-W/Z)-S.cam.x)*k; S.cam.y+=(clamp(c.y-VH/Z/2,0,WH-VH/Z)-S.cam.y)*k; } }
   if(S.seguirCorrida){ /* acompanha o pelotão da frente */
@@ -899,7 +925,7 @@ function campo(dt){
   conversar(dt,S.ants.filter(a=>WAR[a.role]),S.enemies.concat(S.rivalAnts,S.wild).filter(e=>!emPaz(e)));
   for(const f of S.fx) f.t+=dt;
   S.fx=S.fx.filter(f=>f.t<.8);
-  for(const a of S.ants) powers(a,dt);
+  for(const a of S.ants) if(a.role!=='child') powers(a,dt);
   for(const e of [...S.enemies,...S.rivalAnts]){ if(e.psn>0){ e.psn-=dt; e.hp-=7*dt; } if(e.stun>0) e.stun-=dt; if(e.web>0) e.web-=dt; }
   for(const e of S.enemies) if(!(e.stun>0)) updateBeetle(e,dt);
   S.enemies=S.enemies.filter(e=>e.hp>0);
@@ -1327,6 +1353,7 @@ function trabalhar(a,spd,dt){
   if(d2(a,best)<14*14){ const folha=S.leaves.includes(best); best.dead=true; best.by=null; a.carry=best.v; a.kind=folha?'grass':'seed'; part(best.x,best.y,folha?'#84cc16':'#c8a97c',4,50); }
 }
 function updateAnt(a,dt){
+  if(a.role==='child'&&!a.ponte&&!(a.preso>0)){ a.hit=Math.max(0,a.hit-dt); wander(a,38,dt,130,NEST.x,NEST.y+70); return; }
   if(a.ir){ const dx=ARV.x-a.x, dy=ARV.y+40-a.y, d=Math.hypot(dx,dy);
     if(d<60){ for(const u of S.ants) u.ir=0; api().ok=true; api().t=[S.t-120]; msg('Apiário descoberto! Toque na árvore.'); save(); }
     else moveTo(a,ARV.x,ARV.y+40,140,dt);
@@ -1620,7 +1647,7 @@ function viva(dt){
 }
 function conversar(dt,meus,deles){
   S.falas=S.falas||[]; viva(dt);
-  for(const f of S.falas) f.t+=dt; S.falas=S.falas.filter(f=>f.t<4&&f.u.hp>0);
+  for(const f of S.falas){ f.t+=dt; respeito(f); } S.falas=S.falas.filter(f=>f.t<4&&f.u.hp>0);
   S.fcd=(S.fcd||0)-dt; S.pcd=(S.pcd||0)-dt; if(!meus.length) return;
   const livre=u=>!S.falas.some(f=>f.u===u);
   /* briga tem prioridade sobre qualquer conversa */
@@ -1807,7 +1834,7 @@ function marcarOcultas(){
   for(const a of S.ants){
     const emCima=d2(a,NEST)<200*200&&!a.luta&&!a.ponte;
     const vaga=WAR[a.role]?++guerreiras<=10:++operarias<=12;
-    a.oculta=emCima&&!vaga;
+    a.oculta=a.role!=='child'&&emCima&&!vaga;
   }
 }
 /* bote para a frente com mordida: devolve o quanto avançar */
@@ -2057,6 +2084,13 @@ function abrirContrato(){
 }
 $('b-merc').onclick=abrirContrato;
 function drawAnt(a){
+  if(a.role!=='child'){ drawAdulta(a);
+    if(a.fim&&a.fim-a.idade<VELHICE){ ctx.fillStyle='#eee'; ctx.font='9px sans-serif'; ctx.textAlign='center'; ctx.fillText('👴',a.x,a.y-12); }
+    return; }
+  ctx.save(); ctx.translate(a.x,a.y); ctx.scale(.58,.58); ctx.translate(-a.x,-a.y);
+  drawAdulta({...a,role:'forager',cor:'#c4713f',hp:1,max:1}); ctx.restore();
+}
+function drawAdulta(a){
   if(a.merc){ oval(ctx,a.x,a.y,15,11,'rgba(120,220,90,.35)');
     if(a.merc!=='ant'){ drawCreature(a,a.merc,a.merc==='cupim'?1:.9);
       if(a.hp<a.max){ ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(a.x-9,a.y-30,18,2.4); ctx.fillStyle='#22c55e'; ctx.fillRect(a.x-9,a.y-30,18*a.hp/a.max,2.4); } return; } }
@@ -3788,7 +3822,7 @@ function save(){
       nests:S.nests.map(n=>[n.x|0,n.y|0,n.hp|0,n.owner,n.t|0,n.open?1:0,n.k,n.ally|0,n.def|0,n.pacto?1:0,n.conf|0,n.paz?1:0,n.inv||0]),
       wild:S.wild.map(w=>[w.x|0,w.y|0,w.sp,w.hp|0,w.fed]),
       pets:S.pets.map(w=>[w.x|0,w.y|0,w.sp,w.hp|0]),
-      ants:S.ants.map(a=>[a.x|0,a.y|0,a.role,a.hp|0,a.ang,a.carry,a.merc||0]),
+      ants:S.ants.map(a=>[a.x|0,a.y|0,a.role,a.hp|0,a.ang,a.carry,a.merc||0,a.idade===undefined?null:a.idade|0,a.fim|0]),
       foods:S.foods.map(f=>[f.x|0,f.y|0,f.v,f.rot]),
       leaves:S.leaves.map(l=>[l.x|0,l.y|0,l.v,l.rot,l.l|0]),
       enemies:S.enemies.map(e=>[e.x|0,e.y|0,e.hp|0,e.max|0,e.hunter?1:0]),
@@ -3822,7 +3856,7 @@ function load(){
     S.enemies=(d.enemies||[]).map(e=>({x:e[0],y:e[1],hp:e[2],max:e[3],hunter:!!e[4],ang:0,ph:0,hit:0}));
     S.rivalAnts=(d.rivalAnts||[]).map(r=>({x:r[0],y:r[1],hp:r[2],sp:r[3]||'ant',max:RHP[r[3]||'ant'],role:'rival',ang:1.57,ph:0,hit:0}));
     S.puddles=(d.puddles||[]).map(p=>Object.assign(makePuddle(p[0],p[1]),{life:p[2]}));
-    S.ants=(d.ants||[]).map(a=>({x:a[0],y:a[1],role:a[2],ang:a[4],ph:rnd(0,6),hp:a[3],max:HPMAX[a[2]]||20,carry:a[5],kind:a[5]?'seed':'',wt:0,wx:a[0],wy:a[1],hit:0,cd:0,enter:0,lamp:0,stuckT:0,lx:a[0],ly:a[1],...(a[6]?{merc:a[6],max:MERC[a[6]][2]}:{})}));
+    S.ants=(d.ants||[]).map(a=>({x:a[0],y:a[1],role:a[2],ang:a[4],ph:rnd(0,6),hp:a[3],max:HPMAX[a[2]]||20,carry:a[5],kind:a[5]?'seed':'',wt:0,wx:a[0],wy:a[1],hit:0,cd:0,enter:0,lamp:0,stuckT:0,lx:a[0],ly:a[1],idade:a[7]??undefined,fim:a[8]||0,...(a[6]?{merc:a[6],max:MERC[a[6]][2]}:{})}));
     if(!d.big){ for(const k of ['ants','pets','wild','foods','leaves','enemies','puddles']) for(const q of S[k]){ q.x+=500; q.y+=1000; if(q.wx!==undefined){ q.wx+=500; q.wy+=1000; } }
       S.cam={x:1350,y:2900}; S.rivalAnts=[]; S.nests=S.nests.filter(n=>n.owner); for(const n of S.nests){ n.x+=500; n.y+=1000; } fillNests(); }
     else if(old) fillNests();
@@ -4089,6 +4123,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'4.4',itens:['🍼 Formigas crianças: nascem, crescem, envelhecem e morrem.','🤫 Perto delas ninguém fala palavrão.']},
   {v:'4.3',itens:['🔥 Corrida com fumaça, nitro, faíscas, marcas de derrapagem e confete na vitória.']},
   {v:'4.2',itens:['⚡ Jogo mais leve, com menos travadas.']},
   {v:'4.1',itens:['🔧 Pit stop: as formigas entram, descansam e saem para correr.','🧹 Pista limpa, sem galhos, pedras ou poças.']},
