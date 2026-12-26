@@ -125,7 +125,7 @@ body.limpo #atalhos,body.sala #atalhos{display:none}
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
-const cv=$('cv'), ctx=cv.getContext('2d');
+const cv=$('cv'); let ctx=cv.getContext('2d');
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const ri=(a,b)=>Math.floor(rnd(a,b+1));
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -191,7 +191,7 @@ function burst(dur,g,freq,q){
 /* ---------- canvas ---------- */
 let SCALE=2;
 function fit(){
-  SCALE=Math.max(window.devicePixelRatio||1,2);
+  SCALE=Math.min(Math.max(window.devicePixelRatio||1,1.5),2);
   cv.width=Math.round(W*SCALE); cv.height=Math.round(VH*SCALE);
   ctx.setTransform(SCALE,0,0,SCALE,0,0);
   ctx.lineJoin='round';
@@ -2309,7 +2309,7 @@ function bordaPista(d,a){
   return [Math.cos(a)*(PISTA.rx-d+k*largada), Math.sin(a)*(PISTA.ry-d+k*largada)];
 }
 function buildPista(est){
-  const res=Math.min(SCALE,1.4), c=document.createElement('canvas'); c.width=Math.round(PL.w*res); c.height=Math.round(PL.h*res);
+  const res=Math.min(SCALE,1.1), c=document.createElement('canvas'); c.width=Math.round(PL.w*res); c.height=Math.round(PL.h*res);
   const g=c.getContext('2d'); g.setTransform(res,0,0,res,PL.cx*res,PL.cy*res); g.lineCap='round'; g.lineJoin='round';
   const {rx,ry}=PISTA, L=PL.L, TAU=6.283, F=FOLHAS[est];
   const caminho=(d,volta)=>{ for(let i=0;i<=220;i++){ const a=(volta?220-i:i)/220*TAU, p=bordaPista(d,a); i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]); } g.closePath(); };
@@ -2493,6 +2493,17 @@ function drawCorredoras(t,ve){
   if(C.num) ordem.forEach((c,i)=>ctx.fillText((i+1)+'º '+c.nome,bx+(i<3?-52:52),by+40+(i%3)*22));
   ctx.restore();
 }
+/* cada tipo de torcedor é desenhado uma vez só e depois apenas copiado */
+const figurinhas={};
+function figurinha(tipo,papel,quadro){
+  const chave=tipo+'|'+papel+'|'+quadro; let c=figurinhas[chave]; if(c) return c;
+  c=figurinhas[chave]=document.createElement('canvas'); c.width=c.height=128;
+  const tela=ctx; ctx=c.getContext('2d'); ctx.setTransform(2,0,0,2,64,64); ctx.lineJoin='round';
+  const a={x:0,y:0,ang:0,ph:quadro*1.5708,hp:1,max:1,hit:0,enter:0,role:papel};
+  try{ if(tipo===2) drawBeetle(a); else if(tipo===4) drawCreature(a,'grilo',.8); else drawAnt(a); }
+  finally{ ctx=tela; }
+  return c;
+}
 function drawPista(){
   const {x,y,rx,ry}=PISTA, L=PL.L;
   if(S.cam.x+W/Z<x-PL.cx||S.cam.x>x+PL.cx||S.cam.y+VH/Z<y-PL.cy||S.cam.y>y+PL.h-PL.cy) return;
@@ -2512,11 +2523,8 @@ function drawPista(){
       if(!ve(px,py)) continue;
       const tipo=(l.i*3+l.f*5+k)%7, par=fala&&fala.par, a={x:0,y:0,ang:par?Math.atan2(par.y-l.y,par.x-l.x):l.ang+Math.sin(t*3+l.i+l.f)*.25,ph:t*7+l.i,hp:1,max:1,hit:0,enter:0};
       oval(ctx,x+l.x,y+l.y+9,15,6,'rgba(15,8,2,.3)');
-      ctx.save(); ctx.translate(px,py); ctx.scale(1.35,1.35);
-      if(tipo===2) drawBeetle(a);
-      else if(tipo===4) drawCreature(a,'grilo',.8);
-      else { a.role=['forager','soldier','nurse','digger'][(l.i+l.f)%4]; drawAnt(a); }
-      ctx.restore();
+      const papel=tipo===2||tipo===4?'':['forager','soldier','nurse','digger'][(l.i+l.f)%4];
+      ctx.save(); ctx.translate(px,py); ctx.rotate(a.ang); ctx.drawImage(figurinha(tipo===2||tipo===4?tipo:0,papel,Math.floor(a.ph)&3),-43,-43,86,86); ctx.restore();
       if(ola>.5) ctx.fillText('🙌',px,py-18); } });
   drawCorredoras(t,ve);
   /* arco de cipó da largada */
@@ -4025,6 +4033,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'4.2',itens:['⚡ Jogo mais leve, com menos travadas.']},
   {v:'4.1',itens:['🔧 Pit stop: as formigas entram, descansam e saem para correr.','🧹 Pista limpa, sem galhos, pedras ou poças.']},
   {v:'4.0',itens:['🏁 Novo botão no canto para seguir as formigas de corrida.']},
   {v:'3.9',itens:['🔥 Formigas de fogo disputam corridas de 2 voltas, com raias, ultrapassagens e arranque.','🏆 Placar, vencedora, descanso e nova largada.']},
@@ -4093,7 +4102,7 @@ setTimeout(()=>{
   let vista=null; try{ vista=localStorage.getItem('formigueiro_versao'); }catch(e){}
   if(vista!==NOVIDADES[0].v) novidades();
   msg('Arraste para andar pelo mapa. Toque numa semente para marcar.');
-  setInterval(()=>{ if(S&&!S.over&&!S.paused) save(); },1500);
+  setInterval(()=>{ if(S&&!S.over&&!S.paused) save(); },6000);
   setInterval(hud,160);
 },60);
 })();
