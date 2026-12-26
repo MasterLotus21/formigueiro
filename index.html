@@ -402,6 +402,44 @@ function mound(g,x,y,R,ky,pal){
   for(let i=0;i<46;i++){ const a=rnd(0,6.283), k=rnd(1.02,1.45); grain(g,x+Math.cos(a)*hr*k,y+Math.sin(a)*hr*k*ky,rnd(.8,1.9),pal[ri(0,pal.length-1)],lit(a,.4)*rnd(.85,1.1)); }
 }
 /* formigueiro grande: relevo calculado ponto a ponto, terra solta e crateras */
+const bocas=[[0,-6,112,46,21],[-98,42,52,22,9],[92,-50,46,20,8],[76,58,58,24,10],[-78,-58,36,15,6],[-6,88,34,13,6],[150,10,26,10,4],[-152,-6,28,11,4.5]];
+/* obra do formigueiro: operárias tiram terra das bocas e o monte cresce */
+const TERRA_MAX=3600, obra={s:null,t:0,feitas:0,prox:0,camada:null,carreg:[]};
+const azar=(n,k)=>{ const v=Math.sin(n*91.7+k*47.3)*43758.5453; return v-Math.floor(v); };
+function grumo(n){
+  const b=bocas[Math.floor(azar(n,1)*(azar(n,5)<.45?1:bocas.length))], a=azar(n,2)*6.283, d=b[4]*1.5+Math.pow(azar(n,3),1.4)*b[2]*.75;
+  return {b,x:b[0]+Math.cos(a)*d,y:b[1]+Math.sin(a)*d*.78,r:1+azar(n,4)*1.7};
+}
+function pintarGrumo(n){
+  const g=obra.camada.getContext('2d'), q=grumo(n), x=q.x+240, y=q.y+195, v=.82+azar(n,6)*.34;
+  oval(g,x+q.r*.55,y+q.r*.75,q.r,q.r*.7,'rgba(30,14,4,.45)');
+  oval(g,x,y,q.r,q.r*.82,'rgb('+(146*v|0)+','+(94*v|0)+','+(54*v|0)+')');
+  oval(g,x-q.r*.25,y-q.r*.3,q.r*.5,q.r*.36,'rgb('+(194*v|0)+','+(138*v|0)+','+(88*v|0)+')');
+}
+function drawNinho(){
+  if(obra.s!==S){ obra.s=S; obra.t=S.t; S.terra=S.terra||0; obra.prox=S.terra; obra.carreg=[];
+    obra.camada=document.createElement('canvas'); obra.camada.width=480; obra.camada.height=390;
+    for(let n=0;n<Math.min(S.terra,TERRA_MAX);n++) pintarGrumo(n);
+    for(let i=0;i<12;i++) obra.carreg.push({espera:i*.35,n:-1,x:0,y:0,ang:0,ph:i,volta:false}); }
+  const dt=clamp(S.t-obra.t,0,.05); obra.t=S.t;
+  const k=.5+.5*Math.sqrt(Math.min(1,S.terra/TERRA_MAX));
+  const nt=nestTex||(nestTex=buildNestTex(false)), w=nt.width/SCALE*k, h=nt.height/SCALE*k;
+  ctx.drawImage(nt,NEST.x-w/2,NEST.y-h/2,w,h);
+  ctx.drawImage(obra.camada,NEST.x-240*k,NEST.y-195*k,480*k,390*k);
+  for(const c of obra.carreg){
+    if(c.n<0){ c.espera-=dt; if(c.espera>0) continue; c.n=obra.prox++; const q=grumo(c.n); c.x=q.b[0]; c.y=q.b[1]; c.volta=false; }
+    const q=grumo(c.n), tx=c.volta?q.b[0]:q.x, ty=c.volta?q.b[1]:q.y, dx=tx-c.x, dy=ty-c.y, d=Math.hypot(dx,dy), passo=38*dt;
+    if(d<=passo+.5){
+      if(!c.volta){ if(c.n<TERRA_MAX) pintarGrumo(c.n); S.terra++; c.volta=true; }
+      else { c.n=-1; c.espera=rnd(.2,1.2); continue; }
+    } else { c.ang=Math.atan2(dy,dx); c.x+=dx/d*passo; c.y+=dy/d*passo; c.ph+=dt*14; }
+    const x=NEST.x+c.x*k, y=NEST.y+c.y*k;
+    ctx.save(); ctx.translate(x,y); ctx.scale(.7,.7);
+    drawAnt({x:0,y:0,ang:c.ang,ph:c.ph,role:'digger',cor:'#4a2412',hp:1,max:1,hit:0,enter:0});
+    ctx.restore();
+    if(!c.volta){ const px=x+Math.cos(c.ang)*10, py=y+Math.sin(c.ang)*10; oval(ctx,px,py,2.8,2.4,'#9a6436'); oval(ctx,px-.8,py-.8,1.4,1,'#c99460'); }
+  }
+}
 function buildFormigueiro(){
   const w=480,h=390,res=Math.min(SCALE,1.5), PW=Math.round(w*res), PH=Math.round(h*res);
   const semr=Math.random()*999;
@@ -409,7 +447,6 @@ function buildFormigueiro(){
   const ruido=(x,y)=>{ const i=Math.floor(x), j=Math.floor(y); let a=x-i, b=y-j; a*=a*(3-2*a); b*=b*(3-2*b);
     const p=hsh(i,j), q=hsh(i+1,j), r=hsh(i,j+1), t=hsh(i+1,j+1); return p+(q-p)*a+(r-p)*b+(p-q-r+t)*a*b; };
   /* [x, y, raio do monte, altura, raio do buraco] */
-  const bocas=[[0,-6,112,46,21],[-98,42,52,22,9],[92,-50,46,20,8],[76,58,58,24,10],[-78,-58,36,15,6],[-6,88,34,13,6],[150,10,26,10,4],[-152,-6,28,11,4.5]];
   const H=new Float32Array(PW*PH), A=new Float32Array(PW*PH), B=new Float32Array(PW*PH);
   for(let py=0;py<PH;py++) for(let px=0;px<PW;px++){
     const x=px/res-w/2, y=py/res-h/2, i=py*PW+px;
@@ -2891,8 +2928,7 @@ function drawField(){
   drawMato();
   for(const m of S.marcas){ ctx.globalAlpha=clamp(m.l/6,0,1)*.65; ctx.drawImage(soft(m.verde?'#1a2e05':'#140c06'),m.x-m.R,m.y-m.R*.7,m.R*2,m.R*1.4); } ctx.globalAlpha=1;
   drawShrooms();
-  const nt=nestTex||(nestTex=buildNestTex(false));
-  ctx.drawImage(nt,NEST.x-nt.width/SCALE/2,NEST.y-nt.height/SCALE/2,nt.width/SCALE,nt.height/SCALE);
+  drawNinho();
   drawCastelo();
   drawArvore();
   drawDefesa();
@@ -3983,7 +4019,7 @@ function save(){
   if(!S) return;
   try{
     localStorage.setItem(KEY,JSON.stringify({
-      v:10,big:1,map:2,chefes:S.chefes,alegria:S.alegria,tsol:S.tsol||0,tope:S.tope||0,api:S.api,def:S.def,loja:S.loja,tmed:S.tmed||0,food:S.food,larvae:S.larvae,health:S.health,warm:S.warm,cap:S.cap,t:S.t,clock:S.clock,
+      v:10,big:1,map:2,terra:S.terra||0,chefes:S.chefes,alegria:S.alegria,tsol:S.tsol||0,tope:S.tope||0,api:S.api,def:S.def,loja:S.loja,tmed:S.tmed||0,food:S.food,larvae:S.larvae,health:S.health,warm:S.warm,cap:S.cap,t:S.t,clock:S.clock,
       season:S.season,seasonT:S.seasonT,wave:S.wave,waveT:S.waveT,raidT:S.raidT,rv:2,huntT:S.huntT,rain:S.rain,rainT:S.rainT,
       fauna:S.fauna,snd:S.snd,photo:S.photo,march:S.march,cam:S.cam,
       nests:S.nests.map(n=>[n.x|0,n.y|0,n.hp|0,n.owner,n.t|0,n.open?1:0,n.k,n.ally|0,n.def|0,n.pacto?1:0,n.conf|0,n.paz?1:0,n.inv||0]),
@@ -4009,7 +4045,7 @@ function load(){
       fauna:d.fauna!==false,snd:d.snd!==false,photo:d.photo!==false,march:d.march||'home',cam:d.cam||S.cam});
     muted=!S.snd;
     S.chefes=d.chefes; S.tsol=d.tsol||0; S.tope=d.tope||0; S.api=d.api; S.def=d.def; S.loja=d.loja; S.tmed=d.tmed||0; S.alegria=d.alegria??60;
-    S.raidT=d.raidT||220;
+    S.raidT=d.raidT||220; S.terra=d.terra||0;
     if(d.rv!==2){ // jogo salvo na versão antiga: ajusta relógio e chuva
       S.clock=(d.clock*2)%DAY; S.rain=Math.min(d.rain,8); S.rainT=rnd(240,360);
     }
@@ -4344,6 +4380,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'5.3',itens:['🐜 As operárias agora tiram terra do ninho e o formigueiro cresce aos poucos.']},
   {v:'5.2',itens:['⛰️ Ninho novo: um grande formigueiro de terra, com várias bocas e torrões jogados para fora.']},
   {v:'5.1',itens:['🏁 Menos travamentos perto da pista e ao assistir a corrida.']},
   {v:'5.0',itens:['🎥 Transição suave entre 2D e 3D.','🗺️ No 3D o mapa agora preenche a tela inteira.']},
