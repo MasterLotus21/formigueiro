@@ -888,6 +888,11 @@ function campo(dt){
   updatePonte(dt);
   for(const a of S.ants) updateAnt(a,dt);
   if(S.seguir){ const c=exercito(), k=Math.min(1,dt*3); if(c){ S.cam.x+=(clamp(c.x-W/Z/2,0,WW-W/Z)-S.cam.x)*k; S.cam.y+=(clamp(c.y-VH/Z/2,0,WH-VH/Z)-S.cam.y)*k; } }
+  if(S.seguirCorrida){ /* acompanha o pelotão da frente */
+    const f=CORREDORAS.slice().sort((a,b)=>b.p-a.p).slice(0,3), k=Math.min(1,dt*3);
+    const x=PISTA.x+f.reduce((n,c)=>n+c.x,0)/3, y=PISTA.y+f.reduce((n,c)=>n+c.y,0)/3;
+    const alvo=corrida.fase==='corrida'?{x:PISTA.x+f[0].x*.6+(x-PISTA.x)*.4,y:PISTA.y+f[0].y*.6+(y-PISTA.y)*.4}:{x,y};
+    S.cam.x+=(clamp(alvo.x-W/Z/2,0,WW-W/Z)-S.cam.x)*k; S.cam.y+=(clamp(alvo.y-VH/Z/2,0,WH-VH/Z)-S.cam.y)*k; }
   S.ants=S.ants.filter(a=>a.hp>0);
   S.rage=Math.max(0,(S.rage||0)-dt);
   efeitos(dt);
@@ -1063,7 +1068,7 @@ function vender(){
       fimGuerra(n); n.owner=0; n.k='ant'; n.max=NHP.ant; n.hp=n.max; n.open=false; n.def=0; n.pacto=true; n.conf=60; S.food+=preco; S.cap-=25;
       msg(rei+' comprou o ninho por '+preco+' comida.'); blip(800,.2,'triangle',.14,1.4); setWar(); save();
     });
-    botao('Ver onde fica o ninho '+(i+1),'#5a4630',()=>{ el.remove(); S.seguir=false; S.target=n; S.cam={x:clamp(n.x-W/Z/2,0,WW-W/Z),y:clamp(n.y-VH/Z/2,0,WH-VH/Z)}; setWar(); });
+    botao('Ver onde fica o ninho '+(i+1),'#5a4630',()=>{ el.remove(); S.seguir=S.seguirCorrida=false; S.target=n; S.cam={x:clamp(n.x-W/Z/2,0,WW-W/Z),y:clamp(n.y-VH/Z/2,0,WH-VH/Z)}; setWar(); });
   });
   botao('Não vendo nada, Majestade','#7a2a22',()=>{ el.remove(); msg(rei+' foi embora.'); });
   document.body.appendChild(el); blip(520,.3,'triangle',.14,1.5);
@@ -3613,7 +3618,7 @@ function aviso(){
     const bt=(t,cor,fn)=>{ const b=document.createElement('button'); b.textContent=t; b.style.cssText='flex:1;padding:9px 4px;border:0;border-radius:9px;color:#fff;font:600 13px system-ui;background:'+cor; b.onclick=()=>{ fn(); aviso(); }; linha.appendChild(b); };
     if(o){ bt('Aceitar','#3f6b32',()=>responder(true)); bt('Recusar','#7a2a22',()=>responder(false)); }
     else { bt('Defender','#3f6b32',()=>{ S.defend=ataq.alvo; S.capt=null; S.march='home'; msg('Soldados indo defender.'); }); bt('Deixar','#7a2a22',()=>{ S.ignora=ataq.alvo; }); }
-    bt('Ver local','#5a4630',()=>{ S.seguir=false; S.cam={x:clamp(n.x-W/Z/2,0,WW-W/Z),y:clamp(n.y-VH/Z/2,0,WH-VH/Z)}; setWar(); });
+    bt('Ver local','#5a4630',()=>{ S.seguir=S.seguirCorrida=false; S.cam={x:clamp(n.x-W/Z/2,0,WW-W/Z),y:clamp(n.y-VH/Z/2,0,WH-VH/Z)}; setWar(); });
     const barra=document.createElement('div'); barra.id='aviso-t'; barra.style.cssText='height:4px;margin-top:8px;border-radius:9px;background:#84cc16'; if(o) el.appendChild(barra);
   }
   const barra=$('aviso-t'); if(o&&barra) barra.style.width=clamp(o.t/30*100,0,100)+'%';
@@ -3632,8 +3637,9 @@ function setWar(){
     w.appendChild(b);
     const s=document.createElement('button'); s.textContent='Sair'; s.onclick=closeRoom; w.appendChild(s);
   } else {
-    const v=document.createElement('button'); v.textContent='🏠\nCasa'; v.onclick=()=>{ S.seguir=false; S.cam={x:clamp(NEST.x-W/Z/2,0,WW-W/Z),y:clamp(NEST.y-VH/Z/2,0,WH-VH/Z)}; msg('De volta ao seu formigueiro.'); }; (at||w).appendChild(v);
-    const sg=document.createElement('button'); sg.textContent=S.seguir?'👁\nParar':'👁\nSeguir'; if(S.seguir) sg.className='ativo'; sg.onclick=()=>{ S.seguir=!S.seguir; setWar(); }; (at||w).appendChild(sg);
+    const v=document.createElement('button'); v.textContent='🏠\nCasa'; v.onclick=()=>{ S.seguir=S.seguirCorrida=false; S.cam={x:clamp(NEST.x-W/Z/2,0,WW-W/Z),y:clamp(NEST.y-VH/Z/2,0,WH-VH/Z)}; msg('De volta ao seu formigueiro.'); }; (at||w).appendChild(v);
+    const sg=document.createElement('button'); sg.textContent=S.seguir?'👁\nParar':'👁\nSeguir'; if(S.seguir) sg.className='ativo'; sg.onclick=()=>{ S.seguir=!S.seguir; S.seguirCorrida=false; setWar(); }; (at||w).appendChild(sg);
+    const sc=document.createElement('button'); sc.textContent=S.seguirCorrida?'🏁\nParar':'🏁\nCorrida'; if(S.seguirCorrida) sc.className='ativo'; sc.onclick=()=>{ S.seguirCorrida=!S.seguirCorrida; S.seguir=false; setWar(); msg(S.seguirCorrida?'Seguindo as formigas de corrida.':'Parou de seguir a corrida.'); }; (at||w).appendChild(sc);
     const pn=document.createElement('button'); pn.textContent='📊 Painel e treino'; pn.onclick=painel; w.appendChild(pn);
     const a=document.createElement('button'); a.textContent='Meu ninho'; a.onclick=()=>{ audioInit(); openRoom('own'); }; w.appendChild(a);
     const b=document.createElement('button'); b.textContent='❤ Atacar ninho'; b.onclick=botaoAtacar; w.appendChild(b);
@@ -3642,7 +3648,7 @@ function setWar(){
     const k=document.createElement('button'); k.textContent='🕸 Capturar aranha'; k.onclick=()=>capturar(); w.appendChild(k);
     const lc=document.createElement('button'); lc.textContent='Capturar lacraia'; lc.onclick=()=>capturar(null,'centopeia'); w.appendChild(lc);
     if(S.nests.some(n=>n.owner)){ const b5=document.createElement('button'); b5.textContent='👑 Rei quer comprar ninho'; b5.onclick=vender; w.appendChild(b5); }
-    const bo=document.createElement('button'); bo.textContent='👹 Ver chefões'; bo.onclick=()=>{ const i=S.verChefe=((S.verChefe??-1)+1)%CHEFES.length, c=chefes()[i]; S.seguir=false; S.cam={x:clamp(c.x-W/Z/2,0,WW-W/Z),y:clamp(c.y-VH/Z/2,0,WH-VH/Z)}; msg(CHEFES[i].n+': toque nele para atacar.'); }; w.appendChild(bo);
+    const bo=document.createElement('button'); bo.textContent='👹 Ver chefões'; bo.onclick=()=>{ const i=S.verChefe=((S.verChefe??-1)+1)%CHEFES.length, c=chefes()[i]; S.seguir=S.seguirCorrida=false; S.cam={x:clamp(c.x-W/Z/2,0,WW-W/Z),y:clamp(c.y-VH/Z/2,0,WH-VH/Z)}; msg(CHEFES[i].n+': toque nele para atacar.'); }; w.appendChild(bo);
     const f=document.createElement('button'); f.textContent='🔥\nFúria'; f.title='Fúria: custa 30 de comida'; f.onclick=furia; (at||w).appendChild(f);
   }
 }
@@ -3833,7 +3839,7 @@ cv.addEventListener('pointermove',ev=>{
   if(drag.mode==='v'){ S.cam.y=clamp((p.y-20)/(VH-40)*(WH-VH/Z),0,WH-VH/Z); return; }
   if(drag.mode==='h'){ S.cam.x=clamp((p.x-20)/(W-40)*(WW-W/Z),0,WW-W/Z); return; }
   const dx=p.x-drag.x0, dy=p.y-drag.y0;
-  if(!drag.moved&&Math.hypot(dx,dy)>9){ drag.moved=true; if(S.seguir){ S.seguir=false; setWar(); } }
+  if(!drag.moved&&Math.hypot(dx,dy)>9){ drag.moved=true; if(S.seguir||S.seguirCorrida){ S.seguir=S.seguirCorrida=false; setWar(); } }
   if(drag.moved&&S.mode==='field'){ S.cam.x=clamp(drag.cx-dx/Z,0,WW-W/Z); S.cam.y=clamp(drag.cy-dy/Z,0,WH-VH/Z); }
 });
 cv.addEventListener('pointerup',ev=>{
@@ -4009,7 +4015,7 @@ function montarUI(){
 }
 montarUI();
 { const b=document.createElement('button'); b.textContent='🏁 Pista de corrida'; b.style.cssText='border:0;border-radius:8px;background:#d9a441;color:#2b1a00;font-weight:700';
-  b.onclick=()=>{ if(!S||S.mode!=='field') return; S.seguir=false; S.cam={x:clamp(PISTA.x-W/Z/2,0,WW-W/Z),y:clamp(PISTA.y-VH/Z/2,0,WH-VH/Z)}; abrir(''); setWar(); msg('Pista de corrida. Afaste com dois dedos para ver inteira.'); };
+  b.onclick=()=>{ if(!S||S.mode!=='field') return; S.seguir=S.seguirCorrida=false; S.cam={x:clamp(PISTA.x-W/Z/2,0,WW-W/Z),y:clamp(PISTA.y-VH/Z/2,0,WH-VH/Z)}; abrir(''); setWar(); msg('Pista de corrida. Afaste com dois dedos para ver inteira.'); };
   $('reino').appendChild(b); }
 { const at=document.createElement('div'); at.id='atalhos'; $('gamebody').appendChild(at);
   const doca=$('doca'), subir=()=>{ at.style.bottom=(doca.offsetHeight+14)+'px'; };
@@ -4019,6 +4025,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'4.0',itens:['🏁 Novo botão no canto para seguir as formigas de corrida.']},
   {v:'3.9',itens:['🔥 Formigas de fogo disputam corridas de 2 voltas, com raias, ultrapassagens e arranque.','🏆 Placar, vencedora, descanso e nova largada.']},
   {v:'3.8',itens:['🏟️ Arquibancadas curvas, com degraus, toldos listrados e bandeirinhas.','💬 A torcida conversa, torce, faz ola e interage.','🗣️ Mais frases no jogo.']},
   {v:'3.7',itens:['🏟️ Mais arquibancadas na pista de corrida, em volta de toda a pista e cheias de torcida.']},
