@@ -2349,7 +2349,7 @@ function bordaPista(d,a){
   return [Math.cos(a)*(PISTA.rx-d+k*largada), Math.sin(a)*(PISTA.ry-d+k*largada)];
 }
 function buildPista(est){
-  const res=Math.min(SCALE,1.1), c=document.createElement('canvas'); c.width=Math.round(PL.w*res); c.height=Math.round(PL.h*res);
+  const res=Math.min(SCALE,1), c=document.createElement('canvas'); c.width=Math.round(PL.w*res); c.height=Math.round(PL.h*res);
   const g=c.getContext('2d'); g.setTransform(res,0,0,res,PL.cx*res,PL.cy*res); g.lineCap='round'; g.lineJoin='round';
   const {rx,ry}=PISTA, L=PL.L, TAU=6.283, F=FOLHAS[est];
   const caminho=(d,volta)=>{ for(let i=0;i<=220;i++){ const a=(volta?220-i:i)/220*TAU, p=bordaPista(d,a); i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]); } g.closePath(); };
@@ -2370,7 +2370,7 @@ function buildPista(est){
   g.save(); anel(0,L); g.clip();
   for(let i=0;i<900;i++){ const [x,y]=noAnel(0,L), r=rnd(14,46); oval(g,x,y,r,r*.6,['rgba(196,154,100,.13)','rgba(70,44,22,.12)','rgba(160,100,55,.11)'][ri(0,2)],rnd(0,3)); }
   for(const d of [0,L]){ anel(d-14,d+14); g.fillStyle='rgba(40,22,8,.3)'; g.fill(); }
-  for(let i=0;i<17000;i++){ const [x,y]=noAnel(0,L); grain(g,x,y,Math.random()<.02?rnd(2.5,5):rnd(.6,1.9),SOIL.own[ri(0,5)],rnd(.8,1.35)); }
+  for(let i=0;i<8000;i++){ const [x,y]=noAnel(0,L); grain(g,x,y,Math.random()<.02?rnd(2.5,5):rnd(.6,1.9),SOIL.own[ri(0,5)],rnd(.8,1.35)); }
   /* sulcos e pegadas das corredoras */
   for(let k=0;k<4;k++){ const d=30+k*60;
     for(const [w,cor] of [[22,'rgba(225,188,132,.10)'],[9,'rgba(225,188,132,.12)']]){ g.beginPath(); for(let i=0;i<=200;i++){ const a=i/200*TAU, p=bordaPista(d+Math.sin(a*9+k*2)*9,a); g.lineTo(p[0],p[1]); } g.strokeStyle=cor; g.lineWidth=w; g.stroke(); }
@@ -2459,7 +2459,7 @@ function novaLargada(){
 }
 /* efeitos da corrida: fumaça, fogo do nitro, faíscas, confete e marcas de pneu */
 const EFEITOS=[], RASTROS_NITRO=[];
-function efx(tipo,x,y,vx,vy,vida,r,cor){ if(EFEITOS.length<320) EFEITOS.push({tipo,x,y,vx,vy,vida,max:vida,r,cor}); }
+function efx(tipo,x,y,vx,vy,vida,r,cor){ if(EFEITOS.length<160) EFEITOS.push({tipo,x,y,vx,vy,vida,max:vida,r,cor}); }
 function atualizarFX(dt){
   for(let i=EFEITOS.length-1;i>=0;i--){ const e=EFEITOS[i]; e.vida-=dt; if(e.vida<=0){ EFEITOS.splice(i,1); continue; }
     e.x+=e.vx*dt; e.y+=e.vy*dt; e.vx*=1-dt*2; e.vy*=1-dt*2;
@@ -2710,14 +2710,15 @@ function molde(tipo,v,est){
   }
   return moldes[key]=c;
 }
-const ladrilhos=new Map();
+const ladrilhos=new Map(); let tilesNovos=0;
 const AGUA=[[[104,104,66],[74,104,82],[50,92,88],[32,74,82],[20,56,70]],[[168,192,208],[182,206,222],[198,218,232],[212,229,240],[224,238,246]]];
 function ladrilho(M,tx,ty){
   const T=400, gelo=S.season===3, key=tx+','+ty+','+(gelo?1:0)+M.key;
   let c=ladrilhos.get(key);
   if(c){ ladrilhos.delete(key); ladrilhos.set(key,c); return c; }
-  const x0=tx*T, y0=ty*T, esc=Math.min(SCALE,2);
+  const x0=tx*T, y0=ty*T, esc=Math.min(SCALE,1.25);
   if(!M.rios.some(r=>r.pts.some(p=>p.x>x0-r.larg&&p.x<x0+T+r.larg&&p.y>y0-r.larg&&p.y<y0+T+r.larg))){ ladrilhos.set(key,0); return 0; }
+  if(tilesNovos>=1) return 0; tilesNovos++;
   c=document.createElement('canvas'); c.width=c.height=T*esc;
   const g=c.getContext('2d'); g.setTransform(esc,0,0,esc,-x0*esc,-y0*esc); g.lineCap=g.lineJoin='round';
   const dentro=q=>q.x>x0-30&&q.x<x0+T+30&&q.y>y0-30&&q.y<y0+T+30;
@@ -2749,12 +2750,13 @@ function ladrilho(M,tx,ty){
       if(f.flor) oval(g,f.x,f.y,1.8,1.6,'#f2c14e'); }
   }
   ladrilhos.set(key,c);
-  if(ladrilhos.size>24) ladrilhos.delete(ladrilhos.keys().next().value);
+  if(ladrilhos.size>Math.max(48,(Math.ceil(W/Z/T)+2)*(Math.ceil(VH/Z/T)+2)+8)) ladrilhos.delete(ladrilhos.keys().next().value);
   return c;
 }
 function line2(g,c,w,a,b,x,y){ g.strokeStyle=c; g.lineWidth=w; g.beginPath(); g.moveTo(a,b); g.lineTo(x,y); g.stroke(); }
 function drawRios(){
   const M=montarMapa(), gelo=S.season===3, vw=W/Z, vh=VH/Z, T=400;
+  tilesNovos=0;
   for(let tx=Math.floor(S.cam.x/T);tx*T<S.cam.x+vw;tx++) for(let ty=Math.floor(S.cam.y/T);ty*T<S.cam.y+vh;ty++){
     const c=ladrilho(M,tx,ty); if(c) ctx.drawImage(c,tx*T,ty*T,T,T); }
   if(gelo) return;
@@ -3835,7 +3837,7 @@ function setWar(){
   } else {
     const v=document.createElement('button'); v.textContent='🏠\nCasa'; v.onclick=()=>{ S.seguir=S.seguirCorrida=false; S.cam={x:clamp(NEST.x-W/Z/2,0,WW-W/Z),y:clamp(NEST.y-VH/Z/2,0,WH-VH/Z)}; msg('De volta ao seu formigueiro.'); }; (at||w).appendChild(v);
     const sg=document.createElement('button'); sg.textContent=S.seguir?'👁\nParar':'👁\nSeguir'; if(S.seguir) sg.className='ativo'; sg.onclick=()=>{ S.seguir=!S.seguir; S.seguirCorrida=false; setWar(); }; (at||w).appendChild(sg);
-    const sc=document.createElement('button'); sc.textContent=S.seguirCorrida?'🏁\nParar':'🏁\nCorrida'; if(S.seguirCorrida) sc.className='ativo'; sc.onclick=()=>{ S.seguirCorrida=!S.seguirCorrida; S.seguir=false; setWar(); msg(S.seguirCorrida?'Seguindo as formigas de corrida.':'Parou de seguir a corrida.'); }; (at||w).appendChild(sc);
+    const sc=document.createElement('button'); sc.textContent=S.seguirCorrida?'🏁\nParar':'🏁\nCorrida'; if(S.seguirCorrida) sc.className='ativo'; sc.onclick=()=>{ S.seguirCorrida=!S.seguirCorrida; S.seguir=false; if(S.seguirCorrida) S.cam={x:clamp(PISTA.x-W/Z/2,0,WW-W/Z),y:clamp(PISTA.y+PISTA.ry-VH/Z/2,0,WH-VH/Z)}; setWar(); msg(S.seguirCorrida?'Seguindo as formigas de corrida.':'Parou de seguir a corrida.'); }; (at||w).appendChild(sc);
     const pn=document.createElement('button'); pn.textContent='📊 Painel e treino'; pn.onclick=painel; w.appendChild(pn);
     const a=document.createElement('button'); a.textContent='Meu ninho'; a.onclick=()=>{ audioInit(); openRoom('own'); }; w.appendChild(a);
     const b=document.createElement('button'); b.textContent='❤ Atacar ninho'; b.onclick=botaoAtacar; w.appendChild(b);
@@ -4042,6 +4044,8 @@ function ligar3D(sim,direto){
 }
 if(window.ResizeObserver){ const ro=new ResizeObserver(()=>aplicar3D()); ro.observe($('stage')); ro.observe(cv); }
 window.addEventListener('resize',()=>aplicar3D());
+function prepararPista(){ if(typeof S!=='undefined'&&S&&(!pistaTex||pistaTex.est!==S.season)) pistaTex=buildPista(S.season); }
+setTimeout(prepararPista,600); setInterval(prepararPista,3000);
 const b3d=document.createElement('button');
 b3d.style.cssText='position:fixed;z-index:25;left:8px;top:46%;width:46px;height:46px;border-radius:50%;border:2px solid #d9a441;background:rgba(24,20,15,.9);color:#ffd56a;font-weight:800;font-size:15px';
 b3d.onclick=()=>ligar3D(!tresD);
@@ -4273,6 +4277,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'5.1',itens:['🏁 Menos travamentos perto da pista e ao assistir a corrida.']},
   {v:'5.0',itens:['🎥 Transição suave entre 2D e 3D.','🗺️ No 3D o mapa agora preenche a tela inteira.']},
   {v:'4.9',itens:['☁️ No modo 3D há céu animado com nuvens, sol, lua e montanhas.']},
   {v:'4.8',itens:['🧊 Teste: botão 3D inclina a câmera em perspectiva.']},
