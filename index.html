@@ -1575,6 +1575,13 @@ ENTRE.push(['Dizem que elas têm libélula 😨','Ouvi falar que solta bomba! �
 const BRINCA=[['Pega-pega! Tá contigo! 🏃','Volta aqui, ladrão! 😆'],['Aposto corrida! 🏁','Com essas perninhas? 🤣'],['E aí, feioso! 👋','Fala, cabeçudo! 😜'],['Buuu! 👻','Ai, meu coração, desgraça! 😱'],['Toca aqui, parceiro! ✋','Qual das seis mãos? 🤔'],['Bora dançar! 💃','Só se for forró! 🪗'],['Sua mãe é uma minhoca! 🪱','E a tua é um carrapato! 😂']];
 const AMOR=[['Tu ilumina meu túnel 🥰','Para, vou ficar vermelha! 🙈'],['Guardei a melhor semente pra ti 🌻','Ai, meu coraçãozinho! 💘'],['Volta inteiro da guerra, tá? 🥺','Volto por você ❤️'],['Quer dividir minha folha? 🍃','Divido a vida toda 💍'],['Sonhei contigo ontem 😍','Sonhou o quê? Conta! 🤭'],['Te amo mais que açúcar 🍬','Isso é amor de verdade! 💕'],['Saudade da minha família 🥹','Hoje tu abraça todo mundo 🫂']];
 const CONSCIENCIA=[['Não joga lixo no rio! 🚯','Verdade, a água é de todos 💧'],['Plantou uma semente hoje? 🌱','Plantei! Floresta viva é vida 🌳'],['Queimada mata nosso lar 🔥','Então bora proteger o mato! 🌿'],['Respeita quem é diferente 🤝','Formigueiro forte é unido! 💪'],['Tá triste? Conversa comigo 🫂','Obrigado, pedir ajuda faz bem 💚'],['Bebeu água hoje? 💧','Ih, esqueci! Valeu 😅'],['Briga não resolve tudo ☮️','Um bom papo também vence 🕊️'],['Cuidado com as abelhas 🐝','Sem elas não tem flor nem fruta 🌸']];
+BRINCA.push(['Te desafio pra um duelo! ⚔️','Só depois do lanche 🥪'],['Cadê tua outra antena? 📡','Tá no conserto! 🔧'],['Imita um besouro! 🪲','Bzzz... paguei mico 🙈']);
+AMOR.push(['Fiz uma flor de presente 🌷','Vou guardar pra sempre 🥹'],['Teu cheirinho é de mel 🍯','Galanteador! 😚']);
+CONSCIENCIA.push(['Pede desculpa pro colega 🤝','Tá certo, foi mal! 💚'],['Descansa um pouco 😌','Boa, depois eu volto melhor 💪']);
+ENTRE.push(['Hoje não quero brigar 😴','Então finge que tá bravo 😠'],['Perdi meu mapa 🗺️','Segue o cheiro, gênio! 👃']);
+PAPO.push(['Esqueci pra onde a gente vai 😅','Segue o bumbum da frente! 🐜'],['Canta uma música aí 🎵','Um, dois, seis pernas! 🥁']);
+VIDA.push(['Carreguei dez vezes meu peso 🏋️','E reclamou vinte! 😂'],['Vai ver a corrida hoje? 🏁','Já guardei lugar na arquibancada! 🏟️']);
+VITORIA.push(['Somos o melhor formigueiro! 🏆','Grita mais alto! 📣'],['Guardei um pedaço de glória 🥇','Divide com a rainha! 👑']);
 function fala(u,lista,espera){ S.falas.push({u,txt:Array.isArray(lista)?tira(lista):lista,t:-espera}); }
 function viva(dt){
   if(S.mode!=='field') return;
@@ -2212,8 +2219,83 @@ function semente(n){ return ()=>{ n=(n+0x6D2B79F5)|0; let t=Math.imul(n^(n>>>15)
 let mapa=null;
 /* ---------- pista de corrida de insetos ---------- */
 function naPista(x,y){ return ((x-PISTA.x)/(PISTA.rx+160))**2+((y-PISTA.y)/(PISTA.ry+200))**2<1; }
-/* arquibancadas: [x, y, meia largura] a partir do centro da pista */
-const ARQUIBANCADAS=[[0,-696,430],[-710,-600,150],[710,-600,150],[-750,470,150],[750,470,150],[-330,585,180],[330,585,180]];
+/* arquibancadas curvas: [ângulo inicial, ângulo final, cor do toldo] */
+const ARQUIBANCADAS=[[-2.05,-1.09,'#c0392b'],[-2.70,-2.22,'#2e86ab'],[-.92,-.44,'#d9a441'],[.42,.86,'#7b4fa0'],[2.28,2.72,'#3c8d40'],[.98,1.45,'#d9682a'],[1.69,2.16,'#2e86ab']];
+/* ponto a "o" pixels para fora da pista */
+const arco=(a,o)=>[Math.cos(a)*(PISTA.rx+o),Math.sin(a)*(PISTA.ry+o)];
+let lugares=null;
+function assentos(){
+  return ARQUIBANCADAS.map(([a0,a1],k)=>{ const todos=[];
+    for(let f=0;f<3;f++){ const o=68+f*46, a=arco(a0,o), m=arco((a0+a1)/2,o), b=arco(a1,o), n=Math.floor((Math.hypot(m[0]-a[0],m[1]-a[1])+Math.hypot(b[0]-m[0],b[1]-m[1]))/58);
+      for(let i=0;i<n;i++){ const g=a0+(a1-a0)*(i+.5)/n, p=arco(g,o); todos.push({x:p[0],y:p[1],g,f,i,k,ang:Math.atan2(-Math.sin(g)*PISTA.rx,-Math.cos(g)*PISTA.ry)}); } }
+    return todos; });
+}
+function desenharArquibancada(g,a0,a1,cor){
+  const linha=(o,w,c,dy)=>{ g.beginPath(); for(let i=0;i<=30;i++){ const p=arco(a0+(a1-a0)*i/30,o); g.lineTo(p[0],p[1]+(dy||0)); } g.strokeStyle=c; g.lineWidth=w; g.stroke(); };
+  g.save(); g.lineCap='butt';
+  linha(114,160,'rgba(15,8,2,.38)',16); linha(114,156,'#2e1d0f'); linha(114,146,'#4a321d');
+  ['#c0915a','#a87a48','#8f643a'].forEach((c,f)=>{ const o=68+f*46; linha(o,40,c); linha(o-19,4,'#f0d3a0'); linha(o+21,6,'rgba(30,15,4,.55)');
+    for(let i=1;i<18;i++){ const q=a0+(a1-a0)*i/18, p=arco(q,o-16), r=arco(q,o+18); line2(g,'rgba(55,30,8,.35)',1.2,p[0],p[1],r[0],r[1]); } });
+  /* corrimão com bandeirinhas */
+  linha(40,7,'#6b4a2d'); linha(40,2,'#e8c68c',-2);
+  for(let i=0;i<=16;i++){ const q=a0+(a1-a0)*i/16, p=arco(q,40); oval(g,p[0],p[1],5,5,'#3c2817'); oval(g,p[0]-1,p[1]-1,2.5,2.5,'#c9a270');
+    if(i<16){ const m=arco(q+(a1-a0)/32,40); g.fillStyle=['#e74c3c','#f4d03f','#3498db','#58d68d'][i%4]; g.beginPath(); g.moveTo(m[0]-8,m[1]+2); g.lineTo(m[0]+8,m[1]+2); g.lineTo(m[0],m[1]+17); g.fill(); } }
+  /* toldo listrado no fundo */
+  for(let i=0;i<14;i++){ const d=(a1-a0)/14, q=a0+d*i, c=i%2?'#f5ead0':cor, p=arco(q,186), r=arco(q+d,186), u=arco(q+d,208), v=arco(q,208), m=arco(q+d/2,172);
+    g.fillStyle=c; g.beginPath(); g.moveTo(v[0],v[1]); g.lineTo(u[0],u[1]); g.lineTo(r[0],r[1]); g.quadraticCurveTo(m[0],m[1],p[0],p[1]); g.fill(); }
+  linha(208,5,'#3c2817');
+  /* mastros nas pontas */
+  for(const q of [a0,a1]){ const p=arco(q,192); line2(g,'#3c2817',8,p[0],p[1],p[0],p[1]-62); oval(g,p[0],p[1]-64,6,6,'#f4d03f');
+    g.fillStyle=cor; g.beginPath(); g.moveTo(p[0],p[1]-58); g.lineTo(p[0]+38,p[1]-48); g.lineTo(p[0],p[1]-36); g.fill(); }
+  g.restore();
+}
+/* conversas da torcida: cada linha é uma fala, alternando entre vizinhos */
+const PAPO_TORCIDA=[
+ ['Em quem tu apostou? 🤔','No besouro, né! 🪲','Perdeu a semente, hein 😂'],
+ ['Me passa a pipoca! 🍿','É pipoca ou ovo de pulga? 🤨','Come e não pergunta! 😆'],
+ ['Sai da frente, cabeçudo! 🙄','Senta mais alto, ué! 🪜'],
+ ['Faz a ola comigo? 🙌','Com quantas mãos? 🤭','Todas! 🎉'],
+ ['O grilo tá voando hoje! 🦗','Isso é pulo, não vale! 😤','Chama o juiz! 📢'],
+ ['Que lugar lindo, né? 🌅','Mais lindo é do teu lado 🥰','Ai, para! 🙈'],
+ ['Quem é o juiz? 🧐','Um caracol 🐌','Então sai o resultado em abril 😂'],
+ ['Vendi minha folha pra vir 🍃','E vai dormir onde? 😳','No ombro do amigo! 🤗'],
+ ['Olha a câmera! 📸','Faz pose de ferrão! 😎'],
+ ['O louva-a-deus tá rezando 🙏','Pra não tropeçar! 🤣'],
+ ['Segura meu suco de orvalho 🧃','Glup! Segurei 😋','Devolve, ladrão! 😡'],
+ ['É minha primeira corrida! 🤩','Então grita comigo!','VAAAAI! 📣'],
+ ['Trouxe minha sogra 👵','Coragem maior que a do piloto! 😅'],
+ ['Tá sentindo esse cheiro? 👃','Não fui eu! 😇','Foi o besouro... 💨']];
+const GRITOS=['Vai, {n}! 📣','Corre, {n}, corre! 🔥','{n} é o campeão! 🏆','Acelera, {n}! 💨','Passa todo mundo, {n}! 🚀','{n}, eu te amo! 😍','Olha a poeira do {n}! 🌪️','Não olha pra trás, {n}! 👀'];
+const APELIDOS={ant:'Formigão',beetle:'Besourão',grilo:'Grilo',ant2:'Ferrão',louva:'Louva'};
+const torcida={falas:[],conversa:0,grito:0,t:0};
+function falarTorcida(t,corredoras,ve){
+  const T=torcida;
+  if(t<T.t){ T.falas=[]; T.conversa=T.grito=0; } T.t=t;
+  T.falas=T.falas.filter(f=>t<f.ini+3.2);
+  const todos=lugares.flat().filter(a=>ve(PISTA.x+a.x,PISTA.y+a.y));
+  const longe=a=>T.falas.every(f=>Math.hypot(f.a.x-a.x,f.a.y-a.y)>170);
+  if(t>=T.conversa&&todos.length>1){
+    T.conversa=t+.8;
+    const a=todos[ri(0,todos.length-1)], b=todos.find(o=>o!==a&&o.k===a.k&&Math.hypot(o.x-a.x,o.y-a.y)<95);
+    if(b&&longe(a)&&T.falas.length<10) tira(PAPO_TORCIDA).forEach((txt,i)=>T.falas.push({a:i%2?b:a,par:i%2?a:b,txt,ini:t+i*2.1}));
+  }
+  if(t>=T.grito){
+    T.grito=t+1.5;
+    for(const c of corredoras){ const a=todos.find(o=>longe(o)&&Math.hypot(o.x-c.x,o.y-c.y)<170);
+      if(a){ T.falas.push({a,txt:tira(GRITOS).replace('{n}',APELIDOS[c.tipo]),ini:t,grito:1}); break; } }
+  }
+}
+function drawFalasTorcida(t){
+  ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='bold 11px ui-sans-serif';
+  for(const f of torcida.falas){ const k=t-f.ini; if(k<0) continue;
+    const x=PISTA.x+f.a.x, y=PISTA.y+f.a.y-34-Math.min(k*8,6), w=ctx.measureText(f.txt).width+16;
+    ctx.globalAlpha=clamp(Math.min(k*6,(3.2-k)*2),0,1); ctx.fillStyle=f.grito?'#ffe27a':'#fff';
+    rr(x-w/2,y-11,w,22,10); ctx.fill(); ctx.strokeStyle='#3c2817'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x-4,y+11); ctx.lineTo(x,y+18); ctx.lineTo(x+4,y+11); ctx.fill();
+    ctx.fillStyle='#1c0f08'; ctx.fillText(f.txt,x,y);
+    if(f.par&&k>.6) ctx.fillText(['❤️','👏','✨','🤝'][(f.a.i+f.par.i)%4],PISTA.x+(f.a.x+f.par.x)/2,PISTA.y+(f.a.y+f.par.y)/2-8-k*5); }
+  ctx.restore();
+}
 /* chão, bordas e cenário parados: pintados uma vez por estação */
 const PL={w:2200,h:1640,cx:1100,cy:880,L:240};
 let pistaTex=null;
@@ -2305,14 +2387,8 @@ function buildPista(est){
     if(Math.random()<.5) capim(g,x+rnd(-16,16),y+rnd(0,18),rnd(10,20),est); }
 
   /* arquibancada de troncos */
-  for(const [ax,ay,aw] of ARQUIBANCADAS){
-  for(let f=0;f<3;f++){ const y=ay+f*50, w=aw-(2-f)*(aw>200?25:12);
-    oval(g,ax+10,y+30,w+20,18,'rgba(15,8,2,.4)');
-    line2(g,'#3c2817',40,ax-w,y+10,ax+w,y+10); line2(g,'#6b4a2d',28,ax-w,y+6,ax+w,y+6); line2(g,'rgba(190,150,100,.45)',7,ax-w,y-3,ax+w,y-3);
-    for(let i=0;i<Math.round(aw/2);i++){ const x=ax+rnd(-w,w), yy=y+10+rnd(-16,17); line2(g,Math.random()<.6?'#2e1d0f':'#8d6a44',rnd(.8,2),x,yy,x+rnd(6,24),yy+rnd(-1.5,1.5)); }
-    for(const s of [-1,1]){ oval(g,ax+s*w,y+10,13,20,'#3c2817'); oval(g,ax+s*w,y+10,10,16,'#c9a270'); for(const r of [7,4,1.5]){ g.strokeStyle='#8a6238'; g.lineWidth=.9; g.beginPath(); g.ellipse(ax+s*w,y+10,r*.65,r,0,0,TAU); g.stroke(); } }
-    for(let i=0;i<14;i++) oval(g,ax+rnd(-w,w),y+rnd(12,24),rnd(5,12),rnd(2,5),F[ri(1,3)]); } }
-  for(let i=0;i<22;i++){ const s=i%2?1:-1; folhagem(g,s*rnd(440,500),-ry-rnd(50,170),rnd(20,34),est); }
+  for(const [a0,a1,cor] of ARQUIBANCADAS) desenharArquibancada(g,a0,a1,cor);
+  for(const q of [-2.135,-1.005,.92,2.22]){ const p=arco(q,120); folhagem(g,p[0],p[1],26,est); }
 
   /* placa de madeira entalhada */
   const py=-118;
@@ -2336,17 +2412,22 @@ function drawPista(){
   const t=S.t, ve=(px,py)=>px>S.cam.x-90&&px<S.cam.x+W/Z+90&&py>S.cam.y-90&&py<S.cam.y+VH/Z+150;
   /* brilho da água */
   for(let i=0;i<3;i++){ const k=(t*.35+i/3)%1; ctx.strokeStyle='rgba(220,245,255,'+(.45*(1-k))+')'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.ellipse(x-390+i*45,y+30+i*20,8+k*30,4+k*15,0,0,6.283); ctx.stroke(); }
-  /* torcida de insetos */
-  ARQUIBANCADAS.forEach(([ax,ay,aw],k)=>{ const n=Math.floor((aw-50)*2/56)+1;
-  for(let f=0;f<3;f++) for(let i=0;i<n;i++){
-    const px=x+ax-(n-1)*28-8+i*56+(f%2)*16, py=y+ay-4+f*50-Math.max(0,Math.sin(t*6+i*1.9+f*2.3+k))*9;
-    if(!ve(px,py)) continue;
-    const tipo=(i*3+f*5+k)%7, a={x:px,y:py,ang:1.5708+Math.sin(t*3+i+f)*.3,ph:t*7+i,hp:1,max:1,hit:0,enter:0};
-    ctx.save(); ctx.translate(px,py); ctx.scale(1.35,1.35); a.x=0; a.y=0;
-    if(tipo===2) drawBeetle(a);
-    else if(tipo===4) drawCreature(a,'grilo',.8);
-    else { a.role=['forager','soldier','nurse','digger'][(i+f)%4]; drawAnt(a); }
-    ctx.restore(); } });
+  /* torcida de insetos: ola, pulos de festa e viradas para conversar */
+  lugares=lugares||assentos();
+  const correndo=CORREDORAS.map(([tipo,d,vel,fase])=>{ const p=bordaPista(d,fase+t*vel*2.2+Math.sin(t*.7+fase*3)*.09); return {tipo,x:p[0],y:p[1]}; });
+  falarTorcida(t,correndo,ve);
+  lugares.forEach((banco,k)=>{ const [a0,a1]=ARQUIBANCADAS[k], onda=a0+((t*.45+k*.37)%2.2)*(a1-a0);
+    for(const l of banco){ const fala=torcida.falas.find(f=>f.a===l&&t>=f.ini), ola=Math.max(0,1-Math.abs(l.g-onda)*11), festa=correndo.some(c=>Math.hypot(c.x-l.x,c.y-l.y)<220);
+      const px=x+l.x, py=y+l.y-ola*16-Math.max(0,Math.sin(t*(festa?11:4)+l.i*1.9+l.f*2.3))*(festa?9:3);
+      if(!ve(px,py)) continue;
+      const tipo=(l.i*3+l.f*5+k)%7, par=fala&&fala.par, a={x:0,y:0,ang:par?Math.atan2(par.y-l.y,par.x-l.x):l.ang+Math.sin(t*3+l.i+l.f)*.25,ph:t*7+l.i,hp:1,max:1,hit:0,enter:0};
+      oval(ctx,x+l.x,y+l.y+9,15,6,'rgba(15,8,2,.3)');
+      ctx.save(); ctx.translate(px,py); ctx.scale(1.35,1.35);
+      if(tipo===2) drawBeetle(a);
+      else if(tipo===4) drawCreature(a,'grilo',.8);
+      else { a.role=['forager','soldier','nurse','digger'][(l.i+l.f)%4]; drawAnt(a); }
+      ctx.restore();
+      if(ola>.5) ctx.fillText('🙌',px,py-18); } });
   /* corredoras */
   for(const [tipo,d,vel,fase] of CORREDORAS){
     const a=fase+t*vel*2.2+Math.sin(t*.7+fase*3)*.09, m=((a%6.283)+6.283)%6.283, p=bordaPista(d+Math.sin(a*6+fase)*10,m), q=bordaPista(d+Math.sin((a+.01)*6+fase)*10,m+.01);
@@ -2377,6 +2458,7 @@ function drawPista(){
   for(let i=0;i<14;i++){ const px=x+Math.sin(t*.23+i*2.4)*(160+i*28), py=y+40+Math.cos(t*.31+i*1.7)*(70+i*11);
     if(S.night>.4){ const b=.5+.5*Math.sin(t*3+i*2); oval(ctx,px,py,9,9,'rgba(190,255,90,'+(.18*b)+')'); oval(ctx,px,py,2.2,2.2,'rgba(235,255,150,'+(.4+.6*b)+')'); }
     else if(i<6&&S.season!==3){ const a=Math.abs(Math.sin(t*11+i)); for(const s of [-1,1]) oval(ctx,px+s*5*a,py,6*a+1,4.5,['#f59e0b','#e8e0ff','#38bdf8'][i%3],s*.5); line('#22150a',1.6,[px,py-4,px,py+4]); } }
+  drawFalasTorcida(t);
 }
 function montarMapa(){
   const key=S.nests.map(n=>(n.x|0)+','+(n.y|0)).join(';');
@@ -3863,6 +3945,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'3.8',itens:['🏟️ Arquibancadas curvas, com degraus, toldos listrados e bandeirinhas.','💬 A torcida conversa, torce, faz ola e interage.','🗣️ Mais frases no jogo.']},
   {v:'3.7',itens:['🏟️ Mais arquibancadas na pista de corrida, em volta de toda a pista e cheias de torcida.']},
   {v:'3.6',itens:['🌿 Pista de corrida selvagem: terra batida com pegadas, lama, raízes, pedras e mato.','🐜 Insetos correndo na pista e torcendo em troncos caídos.','🔥 Tochas, lagoa, cogumelos e vaga-lumes à noite.']},
   {v:'3.5',itens:['🗺️ Mapa maior.','🏁 Pista de corrida de insetos. Vá até ela em Reino, “Pista de corrida”.']},
