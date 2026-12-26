@@ -647,7 +647,59 @@ function updateField(dt){
   S.enemies=S.enemies.filter(e=>e.hp>0); S.rivalAnts=S.rivalAnts.filter(e=>e.hp>0);
   for(const g of S.ants) if(g.morde>0){ g.morde-=dt; g.luta=true; }
 }
+/* ---------- chefões gigantes ---------- */
+const CHEFES=[
+  {n:'Besouro Rei',x:3400,y:5300,hp:2500,dano:9,premio:150},
+  {n:'Aranha Rainha',x:1700,y:6100,hp:4000,dano:13,premio:250,sp:'aranha'},
+  {n:'Lacraia Colossal',x:5100,y:5700,hp:6000,dano:17,premio:400,sp:'centopeia'}
+];
+function chefes(){
+  if(!S.chefes) S.chefes=CHEFES.map(c=>({x:c.x,y:c.y,hp:c.hp,max:c.hp,volta:0,nv:0,atk:0,hit:0,ang:1.57,ph:0}));
+  return S.chefes;
+}
+function cacarChefe(i){
+  const c=chefes()[i];
+  if(c.hp<=0){ msg(CHEFES[i].n+' volta em '+Math.ceil(c.volta)+'s.'); return; }
+  if(!S.ants.some(a=>WAR[a.role]&&!a.guarda)){ msg('Recrute soldados para enfrentar o chefão.'); return; }
+  S.chefeAlvo=i; S.march='home'; S.defend=null; S.capt=null;
+  msg('⚔️ Exército atacando: '+CHEFES[i].n+'!'); blip(200,.4,'sawtooth',.16,1.5);
+}
+function updateChefes(dt){
+  chefes().forEach((c,i)=>{
+    const d=CHEFES[i];
+    if(c.hp<=0){ c.volta-=dt; if(c.volta<=0){ c.nv++; c.max=c.hp=Math.round(d.hp*(1+.35*c.nv)); msg('👹 '+d.n+' voltou mais forte!'); } return; }
+    c.hit=Math.max(0,c.hit-dt); c.ph+=dt*4; c.atk-=dt;
+    const perto=S.ants.filter(a=>d2(a,c)<95*95);
+    if(!perto.length){ c.hp=Math.min(c.max,c.hp+c.max*.01*dt); return; }
+    c.ang=Math.atan2(perto[0].y-c.y,perto[0].x-c.x);
+    if(c.atk<=0){ c.atk=1.6; for(const a of perto.slice(0,6)){ a.hp-=d.dano; a.hit=.2; } S.shake=Math.max(S.shake||0,.25); burst(.2,.14,160,.8); }
+    if(c.hp<=0) return;
+  });
+  const i=S.chefeAlvo;
+  if(i!=null){
+    const c=chefes()[i];
+    if(c.hp<=0){
+      const d=CHEFES[i], premio=d.premio+50*c.nv;
+      c.volta=300; S.chefeAlvo=null; S.food+=premio; S.larvae=Math.min(12,S.larvae+4); S.cap=Math.min(CAPMAX,S.cap+5);
+      msg('🏆 '+d.n+' derrotado! +'+premio+' comida, +4 larvas e +5 espaço.'); blip(520,.3,'triangle',.18,1.8); save();
+    }
+  }
+}
+function drawChefes(){
+  chefes().forEach((c,i)=>{
+    if(c.hp<=0) return;
+    const d=CHEFES[i];
+    if(S.chefeAlvo===i){ ctx.strokeStyle='#ef4444'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(c.x,c.y,80,0,6.283); ctx.stroke(); }
+    if(d.sp) drawCreature({x:c.x,y:c.y,ang:c.ang,ph:c.ph,hp:1,max:1,hit:0,fed:0},d.sp,3.4);
+    else { ctx.save(); ctx.translate(c.x,c.y); ctx.scale(6,6); drawBeetle({x:0,y:0,ang:c.ang,ph:c.ph,hp:1,max:1,hit:0}); ctx.restore(); }
+    ctx.textAlign='center'; ctx.font='bold 16px ui-sans-serif'; ctx.fillStyle='#fff'; ctx.strokeStyle='#000'; ctx.lineWidth=3;
+    const nome='👹 '+d.n+(c.nv?' nv '+(c.nv+1):''); ctx.strokeText(nome,c.x,c.y-92); ctx.fillText(nome,c.x,c.y-92);
+    ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(c.x-60,c.y-84,120,9);
+    ctx.fillStyle='#ef4444'; ctx.fillRect(c.x-59,c.y-83,118*c.hp/c.max,7); ctx.textAlign='left';
+  });
+}
 function campo(dt){
+  updateChefes(dt);
   S.t+=dt; S.clock=(S.clock+dt)%DAY;
   if(S.march==='attack'&&S.target&&S.target.owner){ S.march='home'; S.target=null; }
   updateCreatures(dt);
@@ -1141,6 +1193,15 @@ function updateAnt(a,dt){
     return; }
   if(a.ponte) return;
   if(a.preso>0){ a.preso-=dt; a.hit=Math.max(0,a.hit-dt); a.luta=false; return; }
+  if(S.chefeAlvo!=null&&WAR[a.role]&&!a.guarda){
+    const c=chefes()[S.chefeAlvo];
+    if(c.hp>0){
+      a.hit=Math.max(0,a.hit-dt); a.enter=Math.max(0,a.enter-dt);
+      if(d2(a,c)<70*70){ c.hp-=12*forca(a)*dt; a.hit=.1; a.ang=Math.atan2(c.y-a.y,c.x-a.x); }
+      else moveTo(a,c.x,c.y,SPD[a.role]*S.spdMul*1.4,dt);
+      return;
+    }
+  }
   const G=S.grupo;
   if(G&&!G.pronto&&S.march==='attack'&&WAR[a.role]&&!a.guarda){
     a.hit=Math.max(0,a.hit-dt); a.enter=Math.max(0,a.enter-dt);
@@ -2227,6 +2288,7 @@ function drawField(){
   if(S.tatus) for(const t of S.tatus) drawTatu(t);
   if(S.capt){ const c=S.capt; ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(c.x,c.y,46,0,6.283); ctx.stroke();
     ctx.strokeStyle='#8be9a0'; ctx.beginPath(); ctx.arc(c.x,c.y,46,-1.571,-1.571+6.283*Math.min(1,c.prog||0)); ctx.stroke(); }
+  drawChefes();
   for(const e of S.enemies) if(naAgua(e)) nadando(e,e.hunter?1.4:1,()=>drawBeetle(e)); else drawBeetle(e);
   for(const r of S.rivalAnts){ const agua=naAgua(r); if(r.sp&&r.sp!=='ant'){ const pintar=()=>drawCreature(r,r.sp,r.sp==='cupim'?.95:1); if(agua) nadando(r,1.3,pintar); else pintar(); if(r.hp<r.max){ ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(r.x-9,r.y-30,18,2.4); ctx.fillStyle='#ef4444'; ctx.fillRect(r.x-9,r.y-30,18*r.hp/r.max,2.4); } } else if(agua) nadando(r,1); else drawAnt(r); }
   marcarOcultas();
@@ -3112,6 +3174,7 @@ function setWar(){
     const k=document.createElement('button'); k.textContent='🕸 Capturar aranha'; k.onclick=()=>capturar(); w.appendChild(k);
     const lc=document.createElement('button'); lc.textContent='Capturar lacraia'; lc.onclick=()=>capturar(null,'centopeia'); w.appendChild(lc);
     if(S.nests.some(n=>n.owner)){ const b5=document.createElement('button'); b5.textContent='👑 Rei quer comprar ninho'; b5.onclick=vender; w.appendChild(b5); }
+    const bo=document.createElement('button'); bo.textContent='👹 Ver chefões'; bo.onclick=()=>{ const i=S.verChefe=((S.verChefe??-1)+1)%CHEFES.length, c=chefes()[i]; S.seguir=false; S.cam={x:clamp(c.x-W/Z/2,0,WW-W/Z),y:clamp(c.y-VH/Z/2,0,WH-VH/Z)}; msg(CHEFES[i].n+': toque nele para atacar.'); }; w.appendChild(bo);
     const f=document.createElement('button'); f.textContent='⚡ Fúria (30f)'; f.onclick=furia; w.appendChild(f);
   }
 }
@@ -3135,6 +3198,7 @@ function botaoAtacar(){
 }
 function atacar(){
   audioInit();
+  S.chefeAlvo=null;
   S.defend=null;
   const alive=S.nests.filter(n=>!n.owner&&!n.ally&&!n.pacto&&!n.paz);
   if(!alive.length){ msg('Nenhum ninho inimigo restante.'); return; }
@@ -3143,7 +3207,7 @@ function atacar(){
   msg('Tropas marchando para o ninho marcado.');
   blip(220,.3,'sawtooth',.14,1.5); setTimeout(()=>blip(330,.35,'sawtooth',.12,1.4),200);
 }
-function recuar(){ S.defend=null; S.capt=null; S.march='home'; msg('Tropas recuando.'); blip(300,.2,'triangle',.1,.7); }
+function recuar(){ S.chefeAlvo=null; S.defend=null; S.capt=null; S.march='home'; msg('Tropas recuando.'); blip(300,.2,'triangle',.1,.7); }
 function invadir(){
   const n=S.target&&S.target.open&&!S.target.paz?S.target:S.nests.find(x=>x.open&&!x.paz);
   if(!n){ msg('Nenhum ninho aberto. Zere a vida de um ninho primeiro.'); return; }
@@ -3180,7 +3244,7 @@ function save(){
   if(!S) return;
   try{
     localStorage.setItem(KEY,JSON.stringify({
-      v:10,big:1,map:2,alegria:S.alegria,tsol:S.tsol||0,tope:S.tope||0,api:S.api,def:S.def,loja:S.loja,tmed:S.tmed||0,food:S.food,larvae:S.larvae,health:S.health,warm:S.warm,cap:S.cap,t:S.t,clock:S.clock,
+      v:10,big:1,map:2,chefes:S.chefes,alegria:S.alegria,tsol:S.tsol||0,tope:S.tope||0,api:S.api,def:S.def,loja:S.loja,tmed:S.tmed||0,food:S.food,larvae:S.larvae,health:S.health,warm:S.warm,cap:S.cap,t:S.t,clock:S.clock,
       season:S.season,seasonT:S.seasonT,wave:S.wave,waveT:S.waveT,raidT:S.raidT,rv:2,huntT:S.huntT,rain:S.rain,rainT:S.rainT,
       fauna:S.fauna,snd:S.snd,photo:S.photo,march:S.march,cam:S.cam,
       nests:S.nests.map(n=>[n.x|0,n.y|0,n.hp|0,n.owner,n.t|0,n.open?1:0,n.k,n.ally|0,n.def|0,n.pacto?1:0,n.conf|0,n.paz?1:0,n.inv||0]),
@@ -3205,7 +3269,7 @@ function load(){
       season:d.season,seasonT:d.seasonT,wave:d.wave,waveT:d.waveT,huntT:d.huntT,rain:d.rain,rainT:d.rainT,
       fauna:d.fauna!==false,snd:d.snd!==false,photo:d.photo!==false,march:d.march||'home',cam:d.cam||S.cam});
     muted=!S.snd;
-    S.tsol=d.tsol||0; S.tope=d.tope||0; S.api=d.api; S.def=d.def; S.loja=d.loja; S.tmed=d.tmed||0; S.alegria=d.alegria??60;
+    S.chefes=d.chefes; S.tsol=d.tsol||0; S.tope=d.tope||0; S.api=d.api; S.def=d.def; S.loja=d.loja; S.tmed=d.tmed||0; S.alegria=d.alegria??60;
     S.raidT=d.raidT||220;
     if(d.rv!==2){ // jogo salvo na versão antiga: ajusta relógio e chuva
       S.clock=(d.clock*2)%DAY; S.rain=Math.min(d.rain,8); S.rainT=rnd(240,360);
@@ -3324,6 +3388,7 @@ function tap(p){
   if(S.mode==='field'){
     const wy=p.y/Z+S.cam.y, wx=p.x/Z+S.cam.x;
     if(defesa().n&&Math.hypot(wx-PILHA.x,wy-PILHA.y)<34){ abrirSeguranca(); return; }
+    { const i=chefes().findIndex(c=>c.hp>0&&Math.hypot(c.x-wx,c.y-wy)<80); if(i>=0){ cacarChefe(i); return; } }
     if(Math.abs(wx-ARV.x)<180&&wy>ARV.y-250&&wy<ARV.y+90){ tocarArvore(); return; }
     for(const f of S.flies){
       if(Math.hypot(f.x-wx,f.y-wy)<22){
@@ -3480,6 +3545,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'2.8',itens:['👹 Três chefões gigantes no mapa. Em Guerra, toque em “Ver chefões” e depois no chefão para atacar. Vencendo, você ganha comida, larvas e espaço.']},
   {v:'2.7',itens:[
     '🖥️ Interface nova, com o mapa em tela cheia e os botões em abas.',
     '🔄 A tela gira sozinha quando você vira o celular.',
@@ -3545,7 +3611,7 @@ setTimeout(()=>{
 function capa(){if(n)return;n=1;i.classList.add('fim');c.classList.add('ir');setTimeout(function(){i.remove()},700)}
 i.onclick=capa;setTimeout(capa,5000);
 c.onclick=function(){c.classList.add('fim');setTimeout(function(){c.remove()},800)}})();</script>
-<div id="sobre" hidden><h2>Formigueiro Castelo</h2><p>Versão 2.7<br>© 2026 MasterLotus<br>Criador: Carlos Pereira Sales<br>Desenvolvido com a ajuda de Claude (Anthropic)</p><h3>Privacidade</h3><p>O jogo não coleta nem compartilha dados pessoais, não tem anúncios e funciona sem internet. Quando há conexão, busca atualizações no GitHub. O progresso é salvo somente neste aparelho.</p><button>Fechar</button></div>
+<div id="sobre" hidden><h2>Formigueiro Castelo</h2><p>Versão 2.8<br>© 2026 MasterLotus<br>Criador: Carlos Pereira Sales<br>Desenvolvido com a ajuda de Claude (Anthropic)</p><h3>Privacidade</h3><p>O jogo não coleta nem compartilha dados pessoais, não tem anúncios e funciona sem internet. Quando há conexão, busca atualizações no GitHub. O progresso é salvo somente neste aparelho.</p><button>Fechar</button></div>
 <style>#sobre{position:fixed;inset:0;z-index:2147483000;background:#141311;color:#e8e3db;padding:32px 24px;overflow:auto;text-align:center;line-height:1.6}#sobre[hidden]{display:none}#sobre p{margin:12px 0 20px}#sobre button{padding:10px 28px}</style>
 <script>(function(){var t=document.getElementById('sobre'),h=document.getElementById('hdr'),b=document.createElement('button');b.textContent='ℹ Sobre';b.onclick=function(){t.hidden=false};h.appendChild(b);t.querySelector('button').onclick=function(){t.hidden=true}})();</script>
 </body></html>
