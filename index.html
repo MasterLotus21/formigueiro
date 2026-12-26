@@ -4009,11 +4009,46 @@ function pos(ev){
 /* teste 3D: câmera inclinada em perspectiva */
 const ANG3D=30*Math.PI/180, FOCO=1100, ESC3D=.9;
 let tresD=false;
+/* céu animado atrás do mapa inclinado */
+const estilo=document.createElement('style');
+estilo.textContent=`#cv{position:relative;z-index:1}
+#ceu{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;display:none;--h:22%;background:linear-gradient(#3f7fc4,#a9d4ef var(--h),#6d5a3c var(--h),#2b2318)}
+#ceu.noite{background:linear-gradient(#050a1f,#27365f var(--h),#2a2433 var(--h),#0e0c12)}
+#ceu i{position:absolute;display:block}
+#ceu .nuvem{width:110px;height:30px;border-radius:30px;background:#fff;opacity:.85;left:-160px;animation:passar linear infinite}
+#ceu .nuvem:before,#ceu .nuvem:after{content:'';position:absolute;border-radius:50%;background:inherit}
+#ceu .nuvem:before{width:52px;height:52px;left:18px;top:-25px}
+#ceu .nuvem:after{width:38px;height:38px;right:18px;top:-16px}
+#ceu.noite .nuvem{background:#59668c;opacity:.7}
+#ceu .astro{width:46px;height:46px;border-radius:50%;right:12%;top:calc(var(--h) - 105px);background:#ffe27a;box-shadow:0 0 40px 14px rgba(255,220,100,.55)}
+#ceu.noite .astro{background:#eef1ff;box-shadow:0 0 26px 8px rgba(200,215,255,.4)}
+#ceu .estrela{width:2px;height:2px;border-radius:2px;background:#fff;display:none;animation:piscar 2.4s ease-in-out infinite}
+#ceu.noite .estrela{display:block}
+#ceu .monte{left:-5%;width:110%;height:54px;top:calc(var(--h) - 52px);background:#3f6b45;clip-path:polygon(0 100%,0 60%,14% 15%,27% 70%,43% 30%,58% 75%,74% 5%,88% 55%,100% 25%,100% 100%)}
+#ceu.noite .monte{background:#151d30}
+@keyframes passar{to{transform:translateX(calc(100vw + 320px))}}
+@keyframes piscar{50%{opacity:.15}}`;
+document.head.appendChild(estilo);
+const ceu=document.createElement('div'); ceu.id='ceu';
+{ let h=''; for(let i=0;i<36;i++) h+='<i class="estrela" style="left:'+(i*37%100)+'%;top:'+(i*13%21)+'%;animation-delay:-'+(i%7)*.4+'s"></i>';
+  h+='<i class="astro"></i>';
+  [[7,48,0,1],[13,70,25,.75],[18,58,41,.9],[4,90,66,.6],[15,80,12,.55]].forEach(([t,d,at,e])=>h+='<i class="nuvem" style="top:'+t+'%;animation-duration:'+d+'s;animation-delay:-'+at+'s;scale:'+e+'"></i>');
+  ceu.innerHTML=h+'<i class="monte"></i>'; }
+cv.parentNode.insertBefore(ceu,cv);
+function atualizarCeu(){
+  ceu.style.display=tresD?'block':'none'; if(!tresD) return;
+  const v=-cv.offsetHeight*ESC3D/2, y=v*Math.cos(ANG3D)*FOCO/(FOCO-v*Math.sin(ANG3D));
+  ceu.style.setProperty('--h',Math.round(cv.offsetTop+cv.offsetHeight/2+y+2)+'px');
+  const hora=document.getElementById('s-clock');
+  ceu.classList.toggle('noite',!!hora&&/noite|madrugada/i.test(hora.textContent));
+}
+setInterval(atualizarCeu,2000);
 function ligar3D(sim){
   tresD=sim;
   cv.style.transform=sim?'perspective('+FOCO+'px) rotateX(30deg) scale('+ESC3D+')':'';
   cv.style.boxShadow=sim?'0 30px 40px rgba(0,0,0,.7)':'';
   b3d.textContent=sim?'2D':'3D';
+  atualizarCeu();
   try{ localStorage.setItem('formigueiro3d',sim?'1':''); }catch(e){}
 }
 const b3d=document.createElement('button');
@@ -4247,6 +4282,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'4.9',itens:['☁️ No modo 3D há céu animado com nuvens, sol, lua e montanhas.']},
   {v:'4.8',itens:['🧊 Teste: botão 3D inclina a câmera em perspectiva.']},
   {v:'4.7',itens:['🟢 Sangue dos insetos agora é verde-claro, e o dos cupins é branco.']},
   {v:'4.6',itens:['✨ Vaga-lumes iluminam as passagens dos ninhos.','🌑 Terra mais escura e sem bandeiras.']},
