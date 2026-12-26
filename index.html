@@ -337,18 +337,58 @@ function drawSky(){
   const sun=Math.max(0,.16*(1-S.night*2)*(1-S.rainI));
   if(sun>0){ const gr=ctx.createLinearGradient(0,0,W,VH*.7); gr.addColorStop(0,'rgba(255,225,150,'+sun+')'); gr.addColorStop(.6,'rgba(255,225,150,0)'); ctx.fillStyle=gr; ctx.fillRect(0,0,W,VH); }
 }
+/* ---------- vento e física do mato ---------- */
+/* rajadas que atravessam o mapa: a mesma onda passa de um tufo para o outro */
+function ventoEm(x,y){
+  const t=S.t, onda=Math.sin(t*.9-x*.006-y*.002), raj=Math.pow(Math.max(0,Math.sin(t*.37-x*.0016-y*.0007)),3);
+  return (.35+.25*onda+raj*1.4+.12*Math.sin(t*3.1+x*.05+y*.03))*(1+S.rainI*1.6);
+}
+const corpos=new Map(); let ventoT=0, ventoDt=0;
+function fisicaMato(){
+  ventoDt=clamp(S.t-ventoT,0,.05); ventoT=S.t; corpos.clear();
+  for(const l of [S.ants,S.enemies,S.rivalAnts,S.wild,S.pets]) for(const a of l||[]){
+    if(!a||a.oculta||a.voando) continue;
+    const k=(a.x/60|0)+(a.y/60|0)*1000; let c=corpos.get(k); if(!c) corpos.set(k,c=[]); c.push(a); }
+}
+/* força dos bichos que encostam: afasta o mato para o lado oposto */
+function empurrao(x,y,raio){
+  const cx=x/60|0, cy=y/60|0, n=Math.ceil(raio/60); let f=0;
+  for(let i=-n;i<=n;i++) for(let j=-n;j<=n;j++) for(const a of corpos.get(cx+i+(cy+j)*1000)||[]){
+    const dx=x-a.x, d=Math.hypot(dx,y-a.y); if(d<raio) f+=(dx<0?-1:1)*(1-d/raio); }
+  return clamp(f,-1.5,1.5);
+}
+/* mola amortecida: entorta, volta, balança e para */
+function mola(o,alvo,dura,freio){
+  o.mv=(o.mv||0)+((alvo-(o.mp||0))*dura-(o.mv||0)*freio)*ventoDt;
+  return o.mp=clamp((o.mp||0)+o.mv*ventoDt,-2,2);
+}
+/* folhas soltas que o vento carrega */
+const soltas=[];
+function drawFolhasVento(){
+  const vw=W/Z, vh=VH/Z, cx=S.cam.x, cy=S.cam.y;
+  while(soltas.length<26) soltas.push({x:cx+rnd(0,vw),y:cy+rnd(0,vh),r:rnd(3,6.5),a:rnd(0,6.283),h:rnd(4,30),c:['#a8762c','#c2701f','#8fa64b','#b98a3c'][ri(0,3)]});
+  for(const f of soltas){
+    if(f.x<cx-60||f.x>cx+vw+60||f.y<cy-60||f.y>cy+vh+60){ f.x=cx+(f.x>cx+vw?-40:rnd(0,vw)); f.y=cy+rnd(0,vh); }
+    const v=ventoEm(f.x,f.y);
+    f.x+=v*v*55*ventoDt; f.y+=(v*14+Math.sin(S.t*2+f.a)*16)*ventoDt; f.a+=v*4*ventoDt;
+    const alto=Math.max(0,v-.7)*f.h;
+    oval(ctx,f.x,f.y+3,f.r,f.r*.4,'rgba(0,0,0,.2)',f.a);
+    oval(ctx,f.x,f.y-alto,f.r,f.r*(.2+.3*Math.abs(Math.sin(f.a*1.7))),f.c,f.a);
+  }
+}
 function drawGrass(){
   const list=grassCache[S.season]; if(!list) return;
-  const t=S.t, wind=.5+S.rainI*1.3;
+  const t=S.t;
   const x0=S.cam.x-30, x1=S.cam.x+W/Z+30, y0=S.cam.y-30, y1=S.cam.y+VH/Z+30;
   ctx.lineCap='round';
   for(let i=0;i<list.length;i++){
     const g=list[i];
     if(g.x<x0||g.x>x1||g.y<y0||g.y>y1) continue;
     ctx.strokeStyle='rgba(0,0,0,.2)'; ctx.lineWidth=1.5;
+    const v=ventoEm(g.x,g.y), dobra=mola(g,v*.45+empurrao(g.x,g.y,26)*1.3,90,5);
     ctx.beginPath(); ctx.moveTo(g.x+1.3,g.y+.6); ctx.lineTo(g.x+1.3,g.y-g.h*.6); ctx.stroke();
     for(const b of g.blades){
-      const sw=Math.sin(t*1.5+g.ph+b.a*3)*wind*2.6;
+      const sw=dobra*g.h*.55*b.l+Math.sin(t*(4+v*2)+g.ph+b.a*3)*v*1.2;
       const tipx=g.x+Math.sin(b.a+g.bend)*g.h*b.l+sw;
       const tipy=g.y-Math.cos(b.a+g.bend)*g.h*b.l;
       const midx=g.x+Math.sin(b.a+g.bend)*g.h*b.l*.5+sw*.4;
@@ -2313,8 +2353,12 @@ function buildCastelo(est){
   for(const [x,y,r] of pts){
     if(Math.random()<.1){ stone(g,x+rnd(-16,16),y+rnd(-6,10),rnd(8,15)); }
     if(Math.random()<.16) galho(g,x,y,x+rnd(-42,42),y+rnd(-42,30),rnd(3,6));
-    folhagem(g,x,y,r,est);
-    if(Math.random()<.55) capim(g,x+rnd(-22,22),y+r*.7,rnd(14,34),est);
+    /* cada moita da cerca fica separada para poder balançar */
+    const m=document.createElement('canvas'); m.width=m.height=Math.round(130*SCALE);
+    const mg=m.getContext('2d'); mg.setTransform(SCALE,0,0,SCALE,65*SCALE,65*SCALE); mg.lineCap='round';
+    folhagem(mg,0,0,r,est);
+    if(Math.random()<.55) capim(mg,rnd(-22,22),r*.7,rnd(14,34),est);
+    (c.moitas=c.moitas||[]).push({x,y,r,img:m});
   }
   const nome=(x,y,t)=>{ g.font='9px ui-sans-serif'; g.textAlign='center'; g.fillStyle='rgba(0,0,0,.6)'; g.fillText(t,x+1,y+1); g.fillStyle='rgba(255,255,255,.85)'; g.fillText(t,x,y); };
   const boca=(x,y,rx,ry)=>{ oval(g,x,y,rx+4,ry+3,'rgba(45,24,10,.8)'); oval(g,x,y,rx,ry,'#24130a'); oval(g,x,y+2,rx*.75,ry*.75,'#0d0603'); oval(g,x,y+4,rx*.45,ry*.5,'#030101'); };
@@ -2352,6 +2396,11 @@ function buildCastelo(est){
 function drawCastelo(){
   const k=S.season, t=casteloTex[k]||(casteloTex[k]=buildCastelo(k));
   ctx.drawImage(t,NEST.x-380,NEST.y-320,760,640);
+  for(const m of t.moitas){
+    const x=NEST.x+m.x*1, y=NEST.y+m.y, v=ventoEm(x,y);
+    const sk=mola(m,v*.55+empurrao(x,y,m.r+14)*.9,50,3.5)*.14+Math.sin(S.t*3+x)*v*.015;
+    ctx.save(); ctx.translate(x,y+m.r); ctx.transform(1,0,-sk,1,0,0); ctx.drawImage(m.img,-65,-65-m.r,130,130); ctx.restore();
+  }
 }
 function drawJanelas(){
   if(S.night<.3) return;
@@ -2878,7 +2927,11 @@ function drawMato(){
   const M=montarMapa(), vw=W/Z, vh=VH/Z;
   for(const c of M.coisas){
     const d=170*c.k/2; if(c.x<S.cam.x-d||c.x>S.cam.x+vw+d||c.y<S.cam.y-d||c.y>S.cam.y+vh+d) continue;
-    ctx.drawImage(molde(c.tipo,c.v,S.season),c.x-d,c.y-d,d*2,d*2);
+    const img=molde(c.tipo,c.v,S.season);
+    if(c.tipo!=='m'){ ctx.drawImage(img,c.x-d,c.y-d,d*2,d*2); continue; }
+    const v=ventoEm(c.x,c.y), dobra=mola(c,v*.55+empurrao(c.x,c.y,55*c.k)*.9,45,3.5);
+    const sk=dobra*.14+Math.sin(S.t*3+c.x)*v*.015, pe=34*c.k;
+    ctx.save(); ctx.translate(c.x,c.y+pe); ctx.transform(1,0,-sk,1,0,0); ctx.drawImage(img,-d,-d-pe,d*2,d*2); ctx.restore();
   }
 }
 
@@ -2922,11 +2975,11 @@ function drawField(){
   ctx.drawImage(g,S.cam.x*GS,S.cam.y*GS,W/Z*GS,VH/Z*GS,0,0,W,VH);
   ctx.save(); ctx.scale(Z,Z); ctx.translate(-S.cam.x,-S.cam.y);
   if(S.shake>0) ctx.translate(rnd(-1,1)*S.shake*14,rnd(-1,1)*S.shake*14);
-  drawGrass();
+  fisicaMato(); drawGrass();
   if(S.season===3){ ctx.fillStyle='rgba(238,244,250,.15)'; ctx.fillRect(S.cam.x,S.cam.y,W/Z,VH/Z); }
   for(const p of S.puddles) drawPuddle(p);
   drawRios();
-  drawMato();
+  drawMato(); drawFolhasVento();
   for(const m of S.marcas){ ctx.globalAlpha=clamp(m.l/6,0,1)*.65; ctx.drawImage(soft(m.verde?'#1a2e05':'#140c06'),m.x-m.R,m.y-m.R*.7,m.R*2,m.R*1.4); } ctx.globalAlpha=1;
   drawShrooms();
   drawNinho();
@@ -4522,6 +4575,7 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'5.5',itens:['🍃 Vento com rajadas: o mato balança, entorta quando os bichos passam e folhas voam pelo mapa.']},
   {v:'5.4',itens:['🏁 Corrida em 3D! Vá até a pista e toque em “Ver em 3D”. Há três câmeras: atrás da líder, TV e drone.']},
   {v:'5.3',itens:['🐜 As operárias agora tiram terra do ninho e o formigueiro cresce aos poucos.']},
   {v:'5.2',itens:['⛰️ Ninho novo: um grande formigueiro de terra, com várias bocas e torrões jogados para fora.']},
