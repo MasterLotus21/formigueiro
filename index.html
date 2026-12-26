@@ -611,7 +611,12 @@ function borrao(g,x,y,r,irreg){
   g.closePath(); g.fill();
 }
 /* desenha a mancha uma única vez (fresca e seca), assim ela não treme */
-function pintarSangue(){
+/* sangue de inseto: verde-claro; cupim: branco */
+const CORES_SANGUE={
+  verde:{f:['#8fd63f','#a6e655','#c2f27e'],s:['#5c8a2a','#6f9e36','#4d7522'],p:'#a6e655',pinta:['rgba(45,80,0,.2)','rgba(235,255,190,.2)']},
+  branco:{f:['#e6e3d4','#f4f2e8','#ffffff'],s:['#bcb8a6','#ccc8b6','#aaa694'],p:'#f4f2e8',pinta:['rgba(120,110,80,.18)','rgba(255,255,255,.3)']}};
+const ehCupim=e=>e.sp==='cupim'||e.merc==='cupim'||(e.role==='rival'&&S.mode==='raid'&&!!S.room&&!!S.room.nest&&S.room.nest.k==='cupim');
+function pintarSangue(C){
   const T=60, px=4, forma=document.createElement('canvas'); forma.width=forma.height=T*px;
   const f=forma.getContext('2d'); f.scale(px,px); f.translate(T/2,T/2); f.fillStyle='#000';
   borrao(f,0,0,rnd(8.5,10.5),.2);
@@ -629,18 +634,19 @@ function pintarSangue(){
     gr.addColorStop(0,centro); gr.addColorStop(.45,meio); gr.addColorStop(1,borda);
     g.fillStyle=gr; g.fillRect(0,0,T*px,T*px);
     g.globalCompositeOperation='source-atop'; g.scale(px,px); g.translate(T/2,T/2);
-    for(let i=0;i<150;i++) oval(g,rnd(-14,20),rnd(-12,12),rnd(.2,.9),rnd(.2,.7),Math.random()<.6?'rgba(25,0,0,.22)':'rgba(190,60,35,.12)');
-    if(brilho){ for(let i=0;i<3;i++) oval(g,rnd(-5,1),rnd(-4,-1),rnd(.8,2.4),rnd(.3,.8),'rgba(255,205,190,.38)',rnd(-.4,.4));
+    for(let i=0;i<150;i++) oval(g,rnd(-14,20),rnd(-12,12),rnd(.2,.9),rnd(.2,.7),Math.random()<.6?C.pinta[0]:C.pinta[1]);
+    if(brilho){ for(let i=0;i<3;i++) oval(g,rnd(-5,1),rnd(-4,-1),rnd(.8,2.4),rnd(.3,.8),'rgba(255,255,255,.4)',rnd(-.4,.4));
       oval(g,-3,-3,.6,.45,'rgba(255,255,255,.75)'); }
     const o=document.createElement('canvas'); o.width=o.height=T*px; const x=o.getContext('2d'); x.globalAlpha=alfa; x.drawImage(c,0,0); return o;
   };
-  return {T,fresco:tingir('#4a0204','#7d070b','#9a1210',.9,true),seco:tingir('#2a0f08','#3d190c','#22100a',.72,false)};
+  return {T,fresco:tingir(...C.f,.9,true),seco:tingir(...C.s,.72,false)};
 }
 function restos(lista,meus,deles,rainha){
   for(const e of deles){ if(e===rainha||e.hp>0||e.resto) continue; e.resto=1;
+    const C=CORES_SANGUE[ehCupim(e)?'branco':'verde'];
     let quem=null, perto=60*60; for(const a of meus){ const d=d2(a,e); if(d<perto){ perto=d; quem=a; } }
-    lista.push({x:e.x,y:e.y,ang:e.ang||0,dir:quem?Math.atan2(e.y-quem.y,e.x-quem.x):rnd(0,6.283),mancha:pintarSangue(),partido:!!e.partido||meus.some(g=>g.role==='elite'&&d2(g,e)<30*30),g:e.role?1:1.7,t:S.t});
-    if(lista.length>60) lista.shift(); part(e.x,e.y,'#7d070b',9,80); }
+    lista.push({x:e.x,y:e.y,ang:e.ang||0,dir:quem?Math.atan2(e.y-quem.y,e.x-quem.x):rnd(0,6.283),mancha:pintarSangue(C),cor:C.p,partido:!!e.partido||meus.some(g=>g.role==='elite'&&d2(g,e)<30*30),g:e.role?1:1.7,t:S.t});
+    if(lista.length>60) lista.shift(); part(e.x,e.y,C.p,9,80); }
 }
 function drawRestos(lista){
   for(const m of lista){ const idade=S.t-m.t; if(idade>=SANGUE_VIDA) continue;
@@ -657,7 +663,7 @@ function drawRestos(lista){
       ctx.save(); ctx.translate(dx+lado*sep,lado*sep*.45); ctx.rotate(lado*(m.partido?.7:.15));
       for(const k2 of [-1,1]) for(const j of [-1.5,1.5]) line('#1c0f08',.8,[j,0,j+lado*2,k2*4,j+lado*4,k2*5.5]);
       oval(ctx,0,0,rx,ry,'#3a140c'); oval(ctx,-1,-1,rx*.4,ry*.25,'rgba(255,220,200,.3)');
-      if(m.partido) oval(ctx,-lado*rx*.8,0,1.4,ry*.75,'#8c0d0f');
+      if(m.partido) oval(ctx,-lado*rx*.8,0,1.4,ry*.75,m.cor);
       ctx.restore(); }
     ctx.restore(); }
 }
@@ -674,7 +680,7 @@ function updateField(dt){
   extras(dt);
   const meus=[...S.ants], deles=[...S.enemies,...S.rivalAnts], h=foto([...meus,...deles]);
   campo(dt); ajustaVoo(h,meus,deles);
-  mordida(meus,deles); S.restos=(S.restos||[]).filter(m=>S.t-m.t<SANGUE_VIDA); restos(S.restos,meus,deles);
+  mordida(meus,deles); S.restos=(S.restos||[]).filter(m=>S.t-m.t<SANGUE_VIDA); restos(S.restos,meus,deles); restos(S.restos,deles,meus);
   S.enemies=S.enemies.filter(e=>e.hp>0); S.rivalAnts=S.rivalAnts.filter(e=>e.hp>0);
   for(const g of S.ants) if(g.morde>0){ g.morde-=dt; g.luta=true; }
 }
@@ -3193,7 +3199,7 @@ function updateRoom(dt){
   const meus=[...R.ants], deles=[...R.defs,R.queen].filter(Boolean), h=foto([...meus,...deles]);
   sala(dt); ajustaVoo(h,meus,deles);
   if(S.mode!=='raid') return;
-  mordida(meus,deles,R.queen); R.restos=(R.restos||[]).filter(m=>S.t-m.t<SANGUE_VIDA); restos(R.restos,meus,deles,R.queen); R.defs=R.defs.filter(e=>e.hp>0);
+  mordida(meus,deles,R.queen); R.restos=(R.restos||[]).filter(m=>S.t-m.t<SANGUE_VIDA); restos(R.restos,meus,deles,R.queen); restos(R.restos,deles,meus); R.defs=R.defs.filter(e=>e.hp>0);
   for(const g of R.ants) if(g.morde>0){ g.morde-=dt; g.luta=true; }
 }
 function sala(dt){
@@ -4220,6 +4226,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'4.7',itens:['🟢 Sangue dos insetos agora é verde-claro, e o dos cupins é branco.']},
   {v:'4.6',itens:['✨ Vaga-lumes iluminam as passagens dos ninhos.','🌑 Terra mais escura e sem bandeiras.']},
   {v:'4.5',itens:['🔍 Zoom dentro dos ninhos com dois dedos.','🎨 Cada ninho com visual próprio.']},
   {v:'4.4',itens:['🍼 Formigas crianças: nascem, crescem, envelhecem e morrem.','🤫 Perto delas ninguém fala palavrão.']},
