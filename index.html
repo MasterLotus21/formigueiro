@@ -84,6 +84,12 @@ body.limpo.sala #abas{display:none}
  #war{grid-template-columns:1fr}
  body.sala #stage{padding:64px 242px 6px 6px}
 }
+
+#atalhos{position:fixed;z-index:19;left:calc(6px + env(safe-area-inset-left,0px));bottom:80px;display:flex;flex-direction:column;gap:6px}
+#atalhos button{width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,12,.4);color:#fff;font:600 9px/1.25 system-ui;white-space:pre;opacity:.45;cursor:pointer;padding:0}
+#atalhos button:active,#atalhos button.ativo{opacity:.9}
+body.limpo #atalhos,body.sala #atalhos{display:none}
+@media (orientation:landscape){ #atalhos{flex-direction:row;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important} #msg{left:170px!important} }
 </style></head><body><div id="gamebody">
   <div id="hdr">
     <div class="tt">Formigueiro</div>
@@ -3288,6 +3294,7 @@ function aviso(){
 }
 function setWar(){
   const w=$('war'); w.innerHTML='';
+  const at=$('atalhos'); if(at) at.innerHTML='';
   if(!S) return;
   if(S.mode==='raid'){
     const b=document.createElement('div'); b.className='raidbar';
@@ -3299,8 +3306,8 @@ function setWar(){
     w.appendChild(b);
     const s=document.createElement('button'); s.textContent='Sair'; s.onclick=closeRoom; w.appendChild(s);
   } else {
-    const v=document.createElement('button'); v.textContent='🏠 Voltar pra casa'; v.onclick=()=>{ S.seguir=false; S.cam={x:clamp(NEST.x-W/Z/2,0,WW-W/Z),y:clamp(NEST.y-VH/Z/2,0,WH-VH/Z)}; msg('De volta ao seu formigueiro.'); }; w.appendChild(v);
-    const sg=document.createElement('button'); sg.textContent=S.seguir?'Parar de seguir':'👁 Seguir exército'; sg.onclick=()=>{ S.seguir=!S.seguir; setWar(); }; w.appendChild(sg);
+    const v=document.createElement('button'); v.textContent='🏠\nCasa'; v.onclick=()=>{ S.seguir=false; S.cam={x:clamp(NEST.x-W/Z/2,0,WW-W/Z),y:clamp(NEST.y-VH/Z/2,0,WH-VH/Z)}; msg('De volta ao seu formigueiro.'); }; (at||w).appendChild(v);
+    const sg=document.createElement('button'); sg.textContent=S.seguir?'👁\nParar':'👁\nSeguir'; if(S.seguir) sg.className='ativo'; sg.onclick=()=>{ S.seguir=!S.seguir; setWar(); }; (at||w).appendChild(sg);
     const pn=document.createElement('button'); pn.textContent='📊 Painel e treino'; pn.onclick=painel; w.appendChild(pn);
     const a=document.createElement('button'); a.textContent='Meu ninho'; a.onclick=()=>{ audioInit(); openRoom('own'); }; w.appendChild(a);
     const b=document.createElement('button'); b.textContent='❤ Atacar ninho'; b.onclick=botaoAtacar; w.appendChild(b);
@@ -3310,7 +3317,7 @@ function setWar(){
     const lc=document.createElement('button'); lc.textContent='Capturar lacraia'; lc.onclick=()=>capturar(null,'centopeia'); w.appendChild(lc);
     if(S.nests.some(n=>n.owner)){ const b5=document.createElement('button'); b5.textContent='👑 Rei quer comprar ninho'; b5.onclick=vender; w.appendChild(b5); }
     const bo=document.createElement('button'); bo.textContent='👹 Ver chefões'; bo.onclick=()=>{ const i=S.verChefe=((S.verChefe??-1)+1)%CHEFES.length, c=chefes()[i]; S.seguir=false; S.cam={x:clamp(c.x-W/Z/2,0,WW-W/Z),y:clamp(c.y-VH/Z/2,0,WH-VH/Z)}; msg(CHEFES[i].n+': toque nele para atacar.'); }; w.appendChild(bo);
-    const f=document.createElement('button'); f.textContent='⚡ Fúria (30f)'; f.onclick=furia; w.appendChild(f);
+    const f=document.createElement('button'); f.textContent='🔥\nFúria'; f.title='Fúria: custa 30 de comida'; f.onclick=furia; (at||w).appendChild(f);
   }
 }
 const emPaz=u=>!!(u&&u.home&&u.home.paz);
@@ -3675,11 +3682,15 @@ function montarUI(){
   if(window.ResizeObserver) new ResizeObserver(girou).observe($('stage'));
 }
 montarUI();
+{ const at=document.createElement('div'); at.id='atalhos'; $('gamebody').appendChild(at);
+  const doca=$('doca'), subir=()=>{ at.style.bottom=(doca.offsetHeight+14)+'px'; };
+  if(window.ResizeObserver) new ResizeObserver(subir).observe(doca); subir(); }
 
 /* ---------- novidades ----------
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'3.4',itens:['🔥👁🏠 Fúria, Seguir exército e Casa agora ficam no canto de baixo, à esquerda.']},
   {v:'3.3',itens:['🐞 Chefões agora têm seis ajudantes pequenos.','↔️ Mais espaço entre as formigas e o chefão na briga.']},
   {v:'3.2',itens:['🐜 O exército marcha junto e cerca o chefão.','🪲 Chefões com aparência mais realista.']},
   {v:'3.1',itens:['😈 Chefões com visual mais sinistro: olhos brilhantes, auras e luzes que reagem a golpes, poderes e fúria.']},
@@ -3718,7 +3729,7 @@ document.addEventListener('pointerdown',ev=>{
     if(id==='tut'||id==='novid') el.querySelector('button').click(); else el.remove();
     fechou=true;
   }
-  if(S&&S.mode==='field'&&!$('doca').contains(t)&&document.querySelector('.bandeja.aberta')){ abrir(''); fechou=true; }
+  if(S&&S.mode==='field'&&!$('doca').contains(t)&&!(t.closest&&t.closest('#atalhos'))&&document.querySelector('.bandeja.aberta')){ abrir(''); fechou=true; }
   /* o toque que fecha não marca nada no mapa */
   if(fechou&&t===cv) ev.stopPropagation();
 },true);
@@ -3751,7 +3762,7 @@ setTimeout(()=>{
 function capa(){if(n)return;n=1;i.classList.add('fim');c.classList.add('ir');setTimeout(function(){i.remove()},700)}
 i.onclick=capa;setTimeout(capa,5000);
 c.onclick=function(){c.classList.add('fim');setTimeout(function(){c.remove()},800)}})();</script>
-<div id="sobre" hidden><h2>Formigueiro Castelo</h2><p>Versão 3.3<br>© 2026 MasterLotus<br>Criador: Carlos Pereira Sales<br>Desenvolvido com a ajuda de Claude (Anthropic)</p><h3>Privacidade</h3><p>O jogo não coleta nem compartilha dados pessoais, não tem anúncios e funciona sem internet. Quando há conexão, busca atualizações no GitHub. O progresso é salvo somente neste aparelho.</p><button>Fechar</button></div>
+<div id="sobre" hidden><h2>Formigueiro Castelo</h2><p>Versão 3.4<br>© 2026 MasterLotus<br>Criador: Carlos Pereira Sales<br>Desenvolvido com a ajuda de Claude (Anthropic)</p><h3>Privacidade</h3><p>O jogo não coleta nem compartilha dados pessoais, não tem anúncios e funciona sem internet. Quando há conexão, busca atualizações no GitHub. O progresso é salvo somente neste aparelho.</p><button>Fechar</button></div>
 <style>#sobre{position:fixed;inset:0;z-index:2147483000;background:#141311;color:#e8e3db;padding:32px 24px;overflow:auto;text-align:center;line-height:1.6}#sobre[hidden]{display:none}#sobre p{margin:12px 0 20px}#sobre button{padding:10px 28px}</style>
 <script>(function(){var t=document.getElementById('sobre'),h=document.getElementById('hdr'),b=document.createElement('button');b.textContent='ℹ Sobre';b.onclick=function(){t.hidden=false};h.appendChild(b);t.querySelector('button').onclick=function(){t.hidden=true}})();</script>
 </body></html>
