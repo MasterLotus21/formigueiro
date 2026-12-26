@@ -3997,9 +3997,30 @@ function gameOver(){
 
 /* ---------- entrada ---------- */
 function pos(ev){
-  const r=cv.getBoundingClientRect();
-  return {x:(ev.clientX-r.left)*(W/r.width), y:(ev.clientY-r.top)*(VH/r.height)};
+  const t=cv.style.transform; if(t) cv.style.transform='none';
+  const r=cv.getBoundingClientRect(); if(t) cv.style.transform=t;
+  let x=ev.clientX-r.left, y=ev.clientY-r.top;
+  if(tresD){ /* desfaz a inclinação para o toque cair no lugar certo */
+    const X=x-r.width/2, Y=y-r.height/2, co=Math.cos(ANG3D), se=Math.sin(ANG3D);
+    const v=Y*FOCO/(FOCO*co+Y*se), u=X*(FOCO-v*se)/FOCO;
+    x=u/ESC3D+r.width/2; y=v/ESC3D+r.height/2; }
+  return {x:x*(W/r.width), y:y*(VH/r.height)};
 }
+/* teste 3D: câmera inclinada em perspectiva */
+const ANG3D=30*Math.PI/180, FOCO=1100, ESC3D=.9;
+let tresD=false;
+function ligar3D(sim){
+  tresD=sim;
+  cv.style.transform=sim?'perspective('+FOCO+'px) rotateX(30deg) scale('+ESC3D+')':'';
+  cv.style.boxShadow=sim?'0 30px 40px rgba(0,0,0,.7)':'';
+  b3d.textContent=sim?'2D':'3D';
+  try{ localStorage.setItem('formigueiro3d',sim?'1':''); }catch(e){}
+}
+const b3d=document.createElement('button');
+b3d.style.cssText='position:fixed;z-index:25;left:8px;top:46%;width:46px;height:46px;border-radius:50%;border:2px solid #d9a441;background:rgba(24,20,15,.9);color:#ffd56a;font-weight:800;font-size:15px';
+b3d.onclick=()=>ligar3D(!tresD);
+document.body.appendChild(b3d);
+{ let salvo=''; try{ salvo=localStorage.getItem('formigueiro3d'); }catch(e){} ligar3D(!!salvo); }
 let drag=null, pinca=null;
 const dedos=new Map();
 cv.style.touchAction='none';
@@ -4226,6 +4247,7 @@ montarUI();
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'4.8',itens:['🧊 Teste: botão 3D inclina a câmera em perspectiva.']},
   {v:'4.7',itens:['🟢 Sangue dos insetos agora é verde-claro, e o dos cupins é branco.']},
   {v:'4.6',itens:['✨ Vaga-lumes iluminam as passagens dos ninhos.','🌑 Terra mais escura e sem bandeiras.']},
   {v:'4.5',itens:['🔍 Zoom dentro dos ninhos com dois dedos.','🎨 Cada ninho com visual próprio.']},
