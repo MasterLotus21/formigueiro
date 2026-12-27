@@ -1018,8 +1018,9 @@ function campo(dt){
     getGround(S.season);
     msg('Estação: '+SEASONS[S.season].k); save();
   }
+  if(S.season===3) S.rain=0; /* inverno: só neve */
   if(S.rain>0){ S.rain-=dt; if(S.rain<=0){ S.rain=0; S.rainT=rnd(300,480); } }
-  else { S.rainT-=dt; if(S.rainT<=0){ S.rain=rnd(25,40); } }
+  else if(S.season!==3){ S.rainT-=dt; if(S.rainT<=0){ S.rain=rnd(25,40); } }
   S.rainI+=((S.rain>0?1:0)-S.rainI)*(dt/(S.rain>0?7:9));
   S.rainI=clamp(S.rainI,0,1);
 
@@ -2258,9 +2259,11 @@ function arvoreNatal(t){
 }
 const neve=Array.from({length:110},()=>({x:Math.random(),y:Math.random(),r:rnd(.8,3),v:rnd(.025,.075),f:rnd(0,6.283)}));
 function drawNeve(w,h){
-  if(!natal) return;
+  /* nunca chove e neva ao mesmo tempo: a neve some antes das primeiras gotas */
+  const some=1-clamp(((S&&S.rainI)||0)*10,0,1);
+  if(!natal||!some) return;
   const t=performance.now()/1000;
-  ctx.fillStyle='rgba(255,255,255,.85)'; ctx.beginPath();
+  ctx.fillStyle='rgba(255,255,255,'+(.85*some)+')'; ctx.beginPath();
   for(const n of neve){ const x=((n.x+t*.012+Math.sin(t+n.f)*.012)%1)*w, y=((n.y+t*n.v)%1)*h; ctx.moveTo(x+n.r,y); ctx.arc(x,y,n.r,0,6.283); }
   ctx.fill();
 }
@@ -3162,7 +3165,7 @@ function drawField(){
   ctx.strokeStyle='rgba(190,215,245,.6)'; ctx.lineWidth=1;
   for(const d of S.drops){ ctx.beginPath(); ctx.moveTo(d.x,d.y); ctx.lineTo(d.x+d.vx*.014,d.y+d.l); ctx.stroke(); }
   ctx.fillStyle='rgba(255,255,255,.9)';
-  for(const f of S.flakes){ ctx.beginPath(); ctx.arc(f.x,f.y,f.s,0,6.283); ctx.fill(); }
+  for(const f of S.rainI>.1?[]:S.flakes){ ctx.beginPath(); ctx.arc(f.x,f.y,f.s,0,6.283); ctx.fill(); }
   ctx.restore();
   if(S.night>.02){
     ctx.fillStyle='rgba(12,22,64,'+(S.night*.56)+')'; ctx.fillRect(0,0,W,VH);
@@ -4673,6 +4676,7 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'5.8',itens:['🌧️ Chuva e neve não caem mais juntas. No inverno só neva.']},
   {v:'5.7',itens:['🎄 Clima de Natal: neve, luzinhas, árvore com presentes, gorrinhos e sinos. Dá para desligar em Reino.']},
   {v:'5.6',itens:['🚗 As formigas de corrida agora pilotam carros de rally, na vista de cima e no 3D.']},
   {v:'5.5',itens:['🍃 Vento com rajadas: o mato balança, entorta quando os bichos passam e folhas voam pelo mapa.']},
