@@ -2342,10 +2342,18 @@ function gorro(x,y,s){
   ctx.fillStyle='#d11f2f'; ctx.beginPath(); ctx.moveTo(x-4.5*s,y); ctx.quadraticCurveTo(x-s,y-11*s,x+6*s,y-6*s); ctx.lineTo(x+4.5*s,y); ctx.fill();
   oval(ctx,x,y,5.4*s,1.7*s,'#fff'); oval(ctx,x+6*s,y-6*s,2*s,2*s,'#fff');
 }
+/* luzinhas e neve prontas em imagem: desenhar uma a uma todo quadro travava perto do ninho */
+const SELOS={};
+function selo(chave,w,h,pintar){
+  let c=SELOS[chave]; if(c) return c;
+  c=SELOS[chave]=document.createElement('canvas'); c.width=w*4; c.height=h*4;
+  const g=c.getContext('2d'); g.scale(4,4); pintar(g); return c;
+}
+function bola(g,x,y,r,cor){ g.fillStyle=cor; g.beginPath(); g.arc(x,y,r,0,6.283); g.fill(); }
 function luzinha(x,y,i,t){
-  const c=LUZ[i%4], acesa=Math.sin(t*3+i*1.7)>-.2;
-  if(acesa){ ctx.globalAlpha=.3; oval(ctx,x,y,7,7,c); ctx.globalAlpha=1; }
-  oval(ctx,x,y,3.3,3.3,acesa?c:'#5b5348');
+  const c=Math.sin(t*3+i*1.7)>-.2?LUZ[i%4]:'';
+  const img=selo('luz'+c,16,16,g=>{ if(c){ g.globalAlpha=.3; bola(g,8,8,7,c); g.globalAlpha=1; } bola(g,8,8,3.3,c||'#5b5348'); });
+  ctx.drawImage(img,x-8,y-8,16,16);
 }
 /* árvore com a base em (0,0) */
 function arvoreNatal(t){
@@ -2601,15 +2609,34 @@ function buildCastelo(est){
   const boca=(x,y,rx,ry)=>{ oval(g,x,y,rx+4,ry+3,'rgba(45,24,10,.8)'); oval(g,x,y,rx,ry,'#24130a'); oval(g,x,y+2,rx*.75,ry*.75,'#0d0603'); oval(g,x,y+4,rx*.45,ry*.5,'#030101'); };
   return c;
 }
+/* de longe, a cerca inteira vira uma imagem só: 130 moitas soltas travavam perto do ninho */
+let cercaPronta=null, cercaChave='';
+function cerca(t,k){
+  const chave=k+'|'+natal; if(cercaPronta&&cercaChave===chave) return cercaPronta;
+  const c=cercaPronta||(cercaPronta=document.createElement('canvas')); c.width=Math.round(880*SCALE); c.height=Math.round(720*SCALE);
+  const g=c.getContext('2d'); g.setTransform(SCALE,0,0,SCALE,440*SCALE,360*SCALE);
+  g.drawImage(t,-380,-320,760,640);
+  for(const m of t.moitas){ g.drawImage(m.img,m.x-65,m.y-65,130,130); if(natal) neveMoita(g,m,m.x,m.y+m.r); }
+  cercaChave=chave; return c;
+}
+function neveMoita(g,m,x,y){ g.fillStyle='rgba(245,250,255,.55)'; g.beginPath(); g.ellipse(x-m.r*.2,y-m.r*1.5,m.r*.4,m.r*.13,0,0,6.283); g.fill(); }
+function luzesMoita(m,x,y){ const i=Math.abs(m.x+m.y)|0; if(i%2===0) for(let j=0;j<3;j++) luzinha(x+(j-1)*m.r*.6,y-m.r+(j===1?7:-2),i+j,S.t); }
 function drawCastelo(){
   const k=S.season, t=casteloTex[k]||(casteloTex[k]=buildCastelo(k));
+  const visivel=(x,y)=>x>S.cam.x-80&&x<S.cam.x+W/Z+80&&y>S.cam.y-80&&y<S.cam.y+VH/Z+80;
+  /* as moitas só balançam uma a uma de perto ou no vendaval */
+  if(Z<1.2&&EV.vendaval.f<.1){
+    ctx.drawImage(cerca(t,k),NEST.x-440,NEST.y-360,880,720);
+    if(natal) for(const m of t.moitas){ const x=NEST.x+m.x, y=NEST.y+m.y; if(visivel(x,y)) luzesMoita(m,x,y+m.r); }
+    return;
+  }
   ctx.drawImage(t,NEST.x-380,NEST.y-320,760,640);
   for(const m of t.moitas){
-    const x=NEST.x+m.x*1, y=NEST.y+m.y, v=ventoEm(x,y);
+    const x=NEST.x+m.x, y=NEST.y+m.y; if(!visivel(x,y)) continue;
+    const v=ventoEm(x,y);
     const sk=mola(m,v*.55+empurrao(x,y,m.r+14)*.9,50,3.5)*(.14+.08*EV.vendaval.f)+Math.sin(S.t*3+x)*v*.015;
     ctx.save(); ctx.translate(x,y+m.r); ctx.transform(1,0,-sk,1,0,0); ctx.drawImage(m.img,-65,-65-m.r,130,130);
-    if(natal){ const i=Math.abs(m.x+m.y)|0; oval(ctx,-m.r*.2,-m.r*1.5,m.r*.4,m.r*.13,'rgba(245,250,255,.55)');
-      if(i%2===0) for(let j=0;j<3;j++) luzinha((j-1)*m.r*.6,-m.r+(j===1?7:-2),i+j,S.t); }
+    if(natal){ neveMoita(ctx,m,0,0); luzesMoita(m,0,0); }
     ctx.restore();
   }
 }
@@ -5043,6 +5070,7 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'7.2',itens:['⚡ Menos travamento perto do ninho: cerca, luzinhas e neve ficaram mais leves.']},
   {v:'7.1',itens:['🦅 Ao voltar do mapa, a câmera fica na altura máxima.']},
   {v:'7.0',itens:['🤏 No mapa, abra dois dedos para voltar ao jogo, sem botão.']},
   {v:'6.9',itens:['✨ Mapa mais bonito, com entrada e saída suaves.']},
