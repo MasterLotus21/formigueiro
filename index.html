@@ -55,6 +55,8 @@ body.sala #stage{padding:calc(max(2px,env(safe-area-inset-top,0px) - 14px) + 58p
 #hdr .tt{font-size:17px}
 #hud{font-size:13px;margin:0}
 #doca{position:fixed;z-index:20;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom,0px));margin:auto;width:min(480px,calc(100% - 12px));display:flex;flex-direction:column;gap:6px}
+#doca{pointer-events:none}
+#doca>*{pointer-events:auto}
 #msg{align-self:center;font-size:12px;padding:5px 12px;margin:0;transition:opacity .4s}
 #msg.some{opacity:0;pointer-events:none}
 .bandeja{display:none;padding:8px;max-height:38vh;overflow:auto}
@@ -4666,7 +4668,7 @@ b3d.style.cssText='position:fixed;z-index:25;left:8px;top:46%;width:46px;height:
 b3d.onclick=()=>ligar3D(!tresD);
 document.body.appendChild(b3d);
 { let salvo=''; try{ salvo=localStorage.getItem('formigueiro3d'); }catch(e){} ligar3D(!!salvo,true); }
-let drag=null, pinca=null;
+let drag=null, pinca=null, semToque=false;
 const dedos=new Map();
 cv.style.touchAction='none';
 document.addEventListener('gesturestart',e=>e.preventDefault());
@@ -4709,7 +4711,7 @@ cv.addEventListener('pointermove',ev=>{
 cv.addEventListener('pointerup',ev=>{
   if(!S) return;
   const p=pos(ev);
-  if(drag&&!pinca&&drag.mode==='tap'&&!drag.moved) tap(p);
+  if(drag&&!pinca&&drag.mode==='tap'&&!drag.moved&&!semToque) tap(p);
   drag=null; solta(ev);
 });
 cv.addEventListener('pointerdown',()=>{ if(S&&S.snd) audioInit(); });
@@ -4814,7 +4816,7 @@ function tutorial(){
 { const b=document.createElement('button'); b.id='ajuda'; b.textContent='❓ Tutorial'; b.onclick=tutorial; $('hdr').insertBefore(b,$('reset')); }
 
 /* ---------- interface nova ---------- */
-let modoUI='field';
+let modoUI='field', tamUI='';
 function ajustar(){
   if(!S) return;
   modoUI=S.mode;
@@ -4830,6 +4832,10 @@ function ajustar(){
     if(lw<lh){ W=700; VH=Math.round(700*lh/lw); } else { VH=700; W=Math.round(700*lw/lh); }
     S.cam.x=clamp(cx-W/Z/2,0,WW-W/Z); S.cam.y=clamp(cy-VH/Z/2,0,WH-VH/Z);
   }
+  /* o celular avisa o giro várias vezes: se nada mudou, não refaz a tela nem solta o dedo */
+  const tam=[S.mode,lw,lh,W,VH,window.devicePixelRatio].join();
+  if(tam===tamUI) return;
+  tamUI=tam;
   const k=Math.min(lw/W,lh/VH);
   cv.style.width=W*k+'px'; cv.style.height=VH*k+'px';
   VINHETA=null; drag=null; fit();
@@ -5148,8 +5154,8 @@ document.addEventListener('pointerdown',ev=>{
     fechou=true;
   }
   if(S&&S.mode==='field'&&!$('doca').contains(t)&&!(t.closest&&t.closest('#atalhos'))&&document.querySelector('.bandeja.aberta')){ abrir(''); fechou=true; }
-  /* o toque que fecha não marca nada no mapa */
-  if(fechou&&t===cv) ev.stopPropagation();
+  /* o toque que fecha não marca nada no mapa, mas já arrasta */
+  semToque=fechou&&t===cv;
 },true);
 
 /* ---------- init ---------- */
