@@ -3288,28 +3288,79 @@ function arteBioma(b,v){
   return artesBioma[key]=c;
 }
 /* mapa inteiro: abre afastando os dedos além do limite ou pelo botão; tocar leva até o lugar */
+let mapaBase=null, mapaKey='';
+function pintarMapa(L,A){
+  const M=montarMapa(); if(mapaBase&&mapaKey===M.key) return mapaBase;
+  const c=document.createElement('canvas'); c.width=L; c.height=A; const g=c.getContext('2d'), e=L/WW;
+  let s=77; const R=()=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296;
+  const CORES=['#6a9142','#dbb56a','#46664a','#e4eef7','#b8743a','#4a3437','#8cbb55'];
+  const t=document.createElement('canvas'); t.width=198; t.height=177; const tg=t.getContext('2d');
+  for(let i=0;i<198;i++) for(let j=0;j<177;j++){ tg.fillStyle=CORES[bioma((i+.5)*150,(j+.5)*150)]; tg.fillRect(i,j,1,1); }
+  g.imageSmoothingQuality='high'; g.drawImage(t,0,0,L,A);
+  for(let i=0;i<9000;i++){ g.fillStyle=R()<.5?'rgba(255,245,210,.13)':'rgba(30,18,6,.13)'; g.beginPath(); g.arc(R()*L,R()*A,1+R()*3,0,6.283); g.fill(); }
+  const oval2=(x,y,rx,ry,cor)=>{ g.fillStyle=cor; g.beginPath(); g.ellipse(x,y,rx,ry,0,0,6.283); g.fill(); };
+  const tri=(x,y,w,a,cor)=>{ g.fillStyle=cor; g.beginPath(); g.moveTo(x-w,y); g.lineTo(x,y-a); g.lineTo(x+w,y); g.fill(); };
+  for(let x=30;x<L;x+=52) for(let y=30;y<A;y+=52){
+    const px=x+(R()-.5)*36, py=y+(R()-.5)*36, b=bioma(px/e,py/e);
+    if(R()<.3) continue;
+    oval2(px+4,py+2,11,4,'rgba(0,0,0,.22)');
+    if(b===0){ oval2(px,py-9,11,11,'#3f6b2c'); oval2(px-3,py-12,6,6,'#5d8c3a'); }
+    else if(b===1){ oval2(px,py,20,6,'#c89a4e'); if(R()<.4){ oval2(px,py-10,3.5,11,'#4f8a4a'); oval2(px+6,py-11,2.5,5,'#4f8a4a'); } }
+    else if(b===2){ oval2(px,py,13,6,'#2c4a3c'); for(let k=-1;k<2;k++) tri(px+k*6,py,2,14,'#93a654'); }
+    else if(b===3){ tri(px,py,10,22,'#3d6b66'); tri(px,py-11,6,11,'#fff'); }
+    else if(b===4){ oval2(px,py-9,10,10,['#c2410c','#d97706','#991b1b'][R()*3|0]); }
+    else if(b===5){ tri(px,py,15,18,'#2a1d20'); tri(px,py-12,5,6,'#fb7a1e'); }
+    else for(let k=0;k<4;k++) oval2(px+(R()-.5)*20,py+(R()-.5)*16,3,3,['#f472b6','#fde047','#fff','#c084fc'][k]);
+  }
+  g.save(); g.scale(e,e); g.lineCap=g.lineJoin='round';
+  const AZ={oasis:'#35b7b0',pantano:'#66783a',escura:'#4a3d6e'};
+  for(const r of M.rios) for(const [w,cor] of [[r.larg+190,'rgba(50,32,14,.3)'],[r.larg+100,'#d9c48c'],[r.larg,AZ[r.agua]||'#2f86b0'],[r.larg*.3,'rgba(210,245,255,.35)']]){
+    g.lineWidth=w; g.strokeStyle=cor; g.stroke(r.via); }
+  g.restore();
+  const v=g.createRadialGradient(L/2,A/2,A*.35,L/2,A/2,L*.72); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(25,12,2,.5)');
+  g.fillStyle=v; g.fillRect(0,0,L,A);
+  mapaKey=M.key; return mapaBase=c;
+}
 function abrirMapa(){
   if(!S||S.mode!=='field'||document.getElementById('mapao')) return;
-  const L=700, A=Math.round(L*WH/WW), e=L/WW;
+  const L=1400, A=Math.round(L*WH/WW), e=L/WW;
   const tela=document.createElement('div'); tela.id='mapao';
-  tela.style.cssText='position:fixed;inset:0;z-index:9999;background:#120c07;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);touch-action:none';
-  const c=document.createElement('canvas'); c.width=L; c.height=A; c.style.cssText='max-width:100%;max-height:85%';
-  const g=c.getContext('2d'); g.fillStyle='#6f8a45'; g.fillRect(0,0,L,A);
-  const P=300; for(let x=0;x<WW;x+=P) for(let y=0;y<WH;y+=P){ const cor=BIOMAS[bioma(x+P/2,y+P/2)].c; if(cor){ g.fillStyle=cor; g.fillRect(x*e,y*e,P*e+1,P*e+1); } }
-  g.save(); g.scale(e,e); g.lineCap=g.lineJoin='round'; g.strokeStyle='#2f8fb0';
-  for(const r of montarMapa().rios){ g.lineWidth=r.larg; g.stroke(r.via); } g.restore();
-  const ponto=(x,y,r,cor)=>{ g.fillStyle=cor; g.beginPath(); g.arc(x*e,y*e,r,0,6.283); g.fill(); };
-  for(const n of S.nests) ponto(n.x,n.y,3.5,n.owner?'#4ade80':'#b91c1c');
-  g.textAlign='center'; g.lineWidth=3; g.strokeStyle='#000';
-  const nome=(t,x,y)=>{ const px=clamp(x*e,90,L-90); g.font='bold 15px sans-serif'; g.strokeText(t,px,y*e); g.fillStyle='#fff'; g.fillText(t,px,y*e); };
-  for(const v of CIVS){ ponto(v.x,v.y,9,v.teto); nome('🏰 '+v.n,v.x,v.y-650); }
-  ponto(NEST.x,NEST.y,9,'#fde047'); nome('🏠 Seu formigueiro',NEST.x,NEST.y+1100);
-  g.strokeStyle='#fff'; g.lineWidth=2; g.strokeRect(S.cam.x*e,S.cam.y*e,W/Z*e,VH/Z*e);
-  c.onclick=ev=>{ const b=c.getBoundingClientRect(), x=(ev.clientX-b.left)/b.width*WW, y=(ev.clientY-b.top)/b.height*WH;
-    S.seguir=S.seguirCorrida=false; Z=.8; S.cam={x:clamp(x-W/Z/2,0,WW-W/Z),y:clamp(y-VH/Z/2,0,WH-VH/Z)}; tela.remove(); setWar(); };
-  const fechar=document.createElement('button'); fechar.textContent='Fechar mapa'; fechar.style.cssText='font:700 16px sans-serif;padding:12px 24px;border:0;border-radius:8px;background:#d9a441;color:#2b1a00';
-  fechar.onclick=()=>tela.remove();
+  tela.style.cssText='position:fixed;inset:0;z-index:9999;overflow:hidden;background:radial-gradient(#3a2816,#0e0905);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);touch-action:none';
+  const c=document.createElement('canvas'); c.width=L; c.height=A;
+  c.style.cssText='width:min(96vw,82vh);border:4px solid #d9a441;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.7)';
+  const g=c.getContext('2d'), base=pintarMapa(L,A);
+  const ponto=(x,y,r,cor)=>{ g.fillStyle=cor; g.beginPath(); g.arc(x,y,r,0,6.283); g.fill(); g.lineWidth=3; g.strokeStyle='#1c1006'; g.stroke(); };
+  const nome=(txt,x,y)=>{ g.font='bold 27px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    const w=g.measureText(txt).width+26, px=clamp(x,w/2+8,L-w/2-8);
+    g.fillStyle='rgba(30,18,6,.82)'; g.beginPath(); g.roundRect?g.roundRect(px-w/2,y-21,w,42,21):g.rect(px-w/2,y-21,w,42); g.fill();
+    g.fillStyle='#fff4d6'; g.fillText(txt,px,y+1); };
+  let fechando=false;
+  const desenhar=ms=>{
+    if(!tela.isConnected) return;
+    g.drawImage(base,0,0);
+    for(const n of S.nests) ponto(n.x*e,n.y*e,7,n.owner?'#4ade80':'#dc2626');
+    for(const v of CIVS){ const x=v.x*e, y=v.y*e; ponto(x,y,22,'#fff4d6'); ponto(x,y,15,v.teto); nome(v.n,x,y-48); }
+    const hx=NEST.x*e, hy=NEST.y*e; ponto(hx,hy,18,'#fde047'); nome('🏠 Seu formigueiro',hx,hy+44);
+    const p=(ms/1400)%1, cx=(S.cam.x+W/Z/2)*e, cy=(S.cam.y+VH/Z/2)*e;
+    g.lineWidth=5; g.strokeStyle='rgba(255,255,255,'+(1-p)+')'; g.beginPath(); g.arc(cx,cy,18+p*46,0,6.283); g.stroke();
+    ponto(cx,cy,10,'#fff');
+    requestAnimationFrame(desenhar);
+  };
+  const fechar=document.createElement('button'); fechar.textContent='Fechar mapa'; fechar.style.cssText='font:700 16px sans-serif;padding:13px 30px;border:0;border-radius:24px;background:#d9a441;color:#2b1a00';
   tela.append(c,fechar); document.body.appendChild(tela);
+  const calmo=matchMedia('(prefers-reduced-motion: reduce)').matches, T=calmo?1:750, curva='cubic-bezier(.22,.8,.24,1)';
+  const origem=(x,y)=>{ c.style.transformOrigin=(x/WW*100)+'% '+(y/WH*100)+'%'; };
+  const sair=fim=>{ if(fechando) return; fechando=true; const d=T*.8;
+    c.animate([{transform:'scale(1)',opacity:1},{transform:'scale(5)',opacity:0}],{duration:d,easing:'cubic-bezier(.6,0,.8,.4)',fill:'forwards'});
+    tela.animate([{opacity:1},{opacity:1,offset:.45},{opacity:0}],{duration:d*1.25,fill:'forwards'}).onfinish=()=>tela.remove(); if(fim) fim(); };
+  origem(S.cam.x+W/Z/2,S.cam.y+VH/Z/2);
+  tela.animate([{opacity:0},{opacity:1}],{duration:T*.6,easing:'ease-out'});
+  c.animate([{transform:'scale(5)'},{transform:'scale(1)'}],{duration:T,easing:curva});
+  fechar.animate([{opacity:0,transform:'translateY(24px)'},{opacity:0,offset:.5},{opacity:1,transform:'translateY(0)'}],{duration:T*1.2});
+  c.onclick=ev=>{ if(fechando) return; const r=c.getBoundingClientRect(), x=(ev.clientX-r.left)/r.width*WW, y=(ev.clientY-r.top)/r.height*WH;
+    origem(x,y); sair(()=>{ S.seguir=S.seguirCorrida=false; Z=.8; S.cam={x:clamp(x-W/Z/2,0,WW-W/Z),y:clamp(y-VH/Z/2,0,WH-VH/Z)}; setWar(); }); };
+  fechar.onclick=()=>sair();
+  requestAnimationFrame(desenhar);
 }
 function drawBiomas(){
   const P=100;
@@ -4984,6 +5035,7 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'6.9',itens:['✨ Mapa mais bonito, com entrada e saída suaves.']},
   {v:'6.8',itens:['🗺️ Mais zoom para afastar e um mapa completo: toque num lugar para ir até lá.']},
   {v:'6.7',itens:['🌦️ Cada bioma tem o próprio clima: areia no deserto, garoa no pântano, neve na neve e cinzas no vulcão.']},
   {v:'6.6',itens:['🏰 Botão Cidades para visitar cada civilização.','⚡ Jogo mais leve: enfeites, cidades e moitas pesam menos.']},
