@@ -2359,10 +2359,32 @@ function arvoreNatal(t){
     ctx.fillStyle=c; ctx.fillRect(x-l/2,y-l,l,l); ctx.fillStyle=f; ctx.fillRect(x-2,y-l,4,l); ctx.fillRect(x-l/2,y-l/2-2,l,4); oval(ctx,x-4,y-l-2,4,2.5,f); oval(ctx,x+4,y-l-2,4,2.5,f); }
 }
 const neve=Array.from({length:110},()=>({x:Math.random(),y:Math.random(),r:rnd(.8,3),v:rnd(.025,.075),f:rnd(0,6.283)}));
+/* clima de cada bioma: o peso sobe aos poucos quando a câmera chega nele */
+const PB=[1,0,0,0,0,0,0]; let pbT=0;
+function pesosBioma(){
+  const t=performance.now()/1000, dt=Math.min(.1,t-pbT); pbT=t;
+  const b=S&&S.cam?bioma(S.cam.x+W/Z/2,S.cam.y+VH/Z/2):0;
+  for(let i=0;i<7;i++) PB[i]=clamp(PB[i]+(i===b?dt:-dt)/1.5,0,1);
+}
+const semChuva=()=>clamp(1-PB[1]-PB[3]-PB[5],0,1);
+function drawClimaBioma(w,h){
+  const t=performance.now()/1000, ventoF=EV.vendaval.f;
+  const veu=(p,cor)=>{ if(p>0){ ctx.globalAlpha=p; ctx.fillStyle=cor; ctx.fillRect(0,0,w,h); ctx.globalAlpha=1; } };
+  const cai=(p,n,vx,vy,fn)=>{ if(p<=0) return; ctx.globalAlpha=p; for(let i=0;i<n;i++){
+    const x=(((i*97.13+t*vx*(1+ventoF)+Math.sin(t*2+i)*18)%w)+w)%w, y=(((i*53.71+t*vy*(.7+i%5*.12))%h)+h)%h; fn(x,y,i); } ctx.globalAlpha=1; };
+  veu(PB[1],'rgba(214,160,80,.14)'); cai(PB[1],70,420,30,(x,y,i)=>line2(ctx,'rgba(240,210,150,.55)',1+i%3*.6,x,y,x-22-i%4*8,y-2));
+  veu(PB[2],'rgba(110,140,100,.2)'); cai(PB[2],80,-50,720,(x,y)=>line2(ctx,'rgba(190,225,200,.55)',1.1,x,y,x+1,y-13));
+  veu(PB[3],'rgba(215,232,250,.14)');
+  cai(PB[4],28,45,70,(x,y,i)=>oval(ctx,x,y,7,4,['#c2410c','#d97706','#991b1b','#eab308'][i%4],t*2+i));
+  veu(PB[5],'rgba(90,20,10,.2)'); cai(PB[5],60,15,55,(x,y,i)=>oval(ctx,x,y,2+i%3,2+i%3,'rgba(160,150,150,.75)'));
+  cai(PB[5],25,20,-90,(x,y,i)=>oval(ctx,x,y,2,2,i%2?'#f97316':'#fde047'));
+  cai(PB[6],30,35,50,(x,y,i)=>oval(ctx,x,y,5,3,['#f9a8d4','#ffffff','#fbcfe8'][i%3],t*1.5+i));
+}
 function drawNeve(w,h){
   /* nunca chove e neva ao mesmo tempo: a neve some antes das primeiras gotas */
-  const some=1-clamp(((S&&S.rainI)||0)*10,0,1);
-  if(!some||clima.neve==='off'||(clima.neve!=='on'&&!natal)) return;
+  const forcada=clima.neve==='on';
+  const some=forcada?1-clamp(((S&&S.rainI)||0)*10,0,1):PB[3];
+  if(!some||clima.neve==='off') return;
   const t=performance.now()/1000;
   ctx.fillStyle='rgba(255,255,255,'+(.85*some)+')'; ctx.beginPath();
   for(const n of neve){ const x=((n.x+t*(.012+.25*(EV.vendaval.f>.5?1:0))+Math.sin(t+n.f)*.012)%1)*w, y=((n.y+t*n.v)%1)*h; ctx.moveTo(x+n.r,y); ctx.arc(x,y,n.r,0,6.283); }
@@ -3293,9 +3315,9 @@ function drawField(){
     if(j&1){ ctx.translate(0,TH); ctx.scale(1,-1); }
     ctx.drawImage(g,-1,-1,TW+2,TH+2); ctx.restore(); }
   ctx.save(); ctx.scale(Z,Z); ctx.translate(-S.cam.x+tx,-S.cam.y+ty);
-  drawBiomas();
+  pesosBioma(); drawBiomas();
   fisicaMato(); drawGrass();
-  if(S.season===3){ ctx.fillStyle='rgba(238,244,250,.15)'; ctx.fillRect(S.cam.x,S.cam.y,W/Z,VH/Z); }
+  if(S.season===3){ ctx.fillStyle='rgba(238,244,250,'+(.15*clamp(1-PB[1]-PB[5],0,1))+')'; ctx.fillRect(S.cam.x,S.cam.y,W/Z,VH/Z); }
   for(const p of S.puddles) drawPuddle(p);
   drawRios();
   drawRachas(); drawMato(); drawFolhasVento();
@@ -3409,19 +3431,19 @@ function drawField(){
     ctx.beginPath(); ctx.ellipse(2.4,0,3.4,2.6,0,0,6.283); ctx.fill();
     ctx.restore();
   }
-  ctx.strokeStyle='rgba(190,215,245,.6)'; ctx.lineWidth=1;
+  ctx.strokeStyle='rgba(190,215,245,'+(.6*semChuva())+')'; ctx.lineWidth=1;
   for(const d of S.drops){ ctx.beginPath(); ctx.moveTo(d.x,d.y); ctx.lineTo(d.x+d.vx*.014,d.y+d.l); ctx.stroke(); }
   ctx.fillStyle='rgba(255,255,255,.9)';
-  for(const f of S.rainI>.1||clima.neve==='off'?[]:S.flakes){ ctx.beginPath(); ctx.arc(f.x,f.y,f.s,0,6.283); ctx.fill(); }
+  for(const f of S.rainI>.1||clima.neve==='off'||PB[1]+PB[5]>.5?[]:S.flakes){ ctx.beginPath(); ctx.arc(f.x,f.y,f.s,0,6.283); ctx.fill(); }
   ctx.restore();
   if(S.night>.02){
     ctx.fillStyle='rgba(12,22,64,'+(S.night*.56)+')'; ctx.fillRect(0,0,W,VH);
     const warm=clamp(1-Math.abs(S.night-.5)*3,0,1);
     if(warm>0){ ctx.fillStyle='rgba(255,140,70,'+(warm*.17)+')'; ctx.fillRect(0,0,W,VH); }
   }
-  if(S.rainI>.02){ ctx.fillStyle='rgba(24,36,58,'+(S.rainI*.2)+')'; ctx.fillRect(0,0,W,VH); }
+  if(S.rainI>.02){ ctx.fillStyle='rgba(24,36,58,'+(S.rainI*.2*semChuva())+')'; ctx.fillRect(0,0,W,VH); }
   atmosfera();
-  drawJanelas(); drawSky(); drawFx(); drawClimaTela(W,VH); drawNeve(W,VH); drawBars(); drawLens();
+  drawJanelas(); drawSky(); drawFx(); drawClimaTela(W,VH); drawClimaBioma(W,VH); drawNeve(W,VH); drawBars(); drawLens();
 }
 function drawBars(){
   ctx.fillStyle='rgba(0,0,0,.35)';
@@ -4201,7 +4223,7 @@ function ambient(){
   setInterval(()=>{
     const on=!muted&&!document.hidden&&S&&!S.paused, t=AC.currentTime;
     g.gain.setTargetAtTime(on?1:0,t,.6);
-    rain.gain.setTargetAtTime(on?S.rainI*.11:0,t,1.5);
+    rain.gain.setTargetAtTime(on?Math.max(S.rainI*semChuva(),PB[2]*.5)*.11:0,t,1.5);
     if(!on) return;
     for(let i=0;i<Math.round(S.rainI*5);i++){ const f=rnd(700,1500); tone(f,t+rnd(0,.9),rnd(.05,.09),rnd(.004,.012),f*.6); }
     if(Math.random()<.35){ const n=[392,440,523,587,659,784][ri(0,5)]; tone(n,t,1.4,.035,n); }
@@ -4226,7 +4248,7 @@ function hud(){
   const tt=S.clock/DAY;
   $('s-clock').textContent=tt<.18?'noite':tt<.27?'madrugada':tt<.50?'manhã':tt<.68?'tarde':tt<.84?'entardecer':'noite';
   $('s-season').textContent=SEASONS[S.season].k;
-  $('s-weather').textContent=S.rainI>.7?'tempestade':S.rainI>.25?'chuva':S.rainI>.04?'garoando':S.season===3?'neve':'limpo';
+  $('s-weather').textContent=PB[1]>.5?'areia':PB[2]>.5?'garoa':PB[3]>.5?'neve':PB[5]>.5?'cinzas':S.rainI>.7?'tempestade':S.rainI>.25?'chuva':S.rainI>.04?'garoando':S.season===3?'neve':'limpo';
   $('b-hp').style.width=clamp(S.health,0,100)+'%';
   $('b-hp').style.background=S.health>50?'#22c55e':S.health>25?'#f59e0b':'#ef4444';
   $('b-warm').style.width=clamp(S.warm,0,100)+'%';
@@ -4937,6 +4959,7 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'6.7',itens:['🌦️ Cada bioma tem o próprio clima: areia no deserto, garoa no pântano, neve na neve e cinzas no vulcão.']},
   {v:'6.6',itens:['🏰 Botão Cidades para visitar cada civilização.','⚡ Jogo mais leve: enfeites, cidades e moitas pesam menos.']},
   {v:'6.5',itens:['🏰 Seis grandes civilizações nos biomas novos, cada uma cercada por ninhos de guarda.']},
   {v:'6.4',itens:['🏞️ Sete biomas pelo mapa e rios com curvas, larguras e cores diferentes.']},
