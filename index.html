@@ -318,7 +318,7 @@ function decor(g,i){
     for(const [w,c,o] of [[9,'rgba(0,0,0,.3)',5],[7,'#4a321d',0],[2,'#8a6642',-1.5]]){ g.strokeStyle=c; g.lineWidth=w; g.beginPath(); g.moveTo(x+o,y+o); g.lineTo(ex+o,ey+o); g.moveTo((x+ex)/2+o,(y+ey)/2+o); g.lineTo((x+ex)/2+Math.cos(a+.9)*L*.3+o,(y+ey)/2+Math.sin(a+.9)*L*.3+o); g.stroke(); } }
 }
 function drawShrooms(){
-  for(const [bi,bj] of blocos(40)) for(const m of shrooms){ noBloco(m,bi,bj); if(BIOMAS[bioma(m.x,m.y)].mato===0) continue;
+  for(const [bi,bj] of blocos(40)) for(const m of shrooms){ noBloco(m,bi,bj); if(BIOMAS[bioma(m.x,m.y)].mato===0||naCidade(m.x,m.y,520)) continue;
     if(S.season===3) continue;
     const r=m.r*.75;
     oval(ctx,m.x+3,m.y+4,r*1.1,r*.6,'rgba(0,0,0,.3)');
@@ -385,7 +385,7 @@ function drawGrass(){
   ctx.lineCap='round';
   for(const [bi,bj] of blocos(40))
   for(let i=0;i<list.length;i++){
-    const g=list[i]; noBloco(g,bi,bj); if(BIOMAS[bioma(g.x,g.y)].mato===0) continue;
+    const g=list[i]; noBloco(g,bi,bj); if(BIOMAS[bioma(g.x,g.y)].mato===0||naCidade(g.x,g.y,520)) continue;
     if(g.x<x0||g.x>x1||g.y<y0||g.y>y1) continue;
     ctx.strokeStyle='rgba(0,0,0,.2)'; ctx.lineWidth=1.5;
     const v=ventoEm(g.x,g.y), dobra=mola(g,v*.45+empurrao(g.x,g.y,26)*1.3,90,5);
@@ -3041,7 +3041,7 @@ function montarMapa(){
   for(let gy=60;gy<WH;gy+=185) for(let gx=60;gx<WW;gx+=185){
     const x=gx+(R()-.5)*150, y=gy+(R()-.5)*150, tipo=R()<.62?'m':'p', v=Math.floor(R()*4), k=.65+R()*.6;
     const molhado=tipo==='p'&&!longeRio(x,y,120);
-    if(naPista(x,y)) continue;
+    if(naPista(x,y)||naCidade(x,y,560)) continue;
     if(tipo==='m'&&BIOMAS[bioma(x,y)].mato===0) continue;
     if(molhado||R()<.12||Math.hypot(x-NEST.x,(y-NEST.y)*1.2)<500||S.nests.some(n=>Math.hypot(n.x-x,n.y-y)<170)||!longeRio(x,y,62)) continue;
     coisas.push({x,y,tipo,v,k});
@@ -3199,6 +3199,43 @@ function bioma(x,y){
   let m=0,d=1e18; BIOMAS.forEach((b,i)=>{ const q=(x-b.x)**2+(y-b.y)**2; if(q<d){ d=q; m=i; } }); return m;
 }
 let tinta=null, biomaVisto=0;
+/* uma civilização grande em cada bioma novo */
+const CIVS=[
+  {n:'Império Cupim das Areias',x:15000,y:5500,k:'cupim',muro:'#b98a4e',casa:'#d9ad6c',teto:'#8a5a2b',povo:'#c9853f'},
+  {n:'Reino das Teias do Brejo',x:5000,y:17000,k:'aranha',muro:'#4b5a35',casa:'#6f7f4a',teto:'#3b2f4a',povo:'#4a3b57'},
+  {n:'Cidadela de Gelo',x:25000,y:4500,k:'ant',muro:'#9fc4dd',casa:'#e8f4fc',teto:'#4f86b5',povo:'#35618a'},
+  {n:'Vila Real do Outono',x:15500,y:15500,k:'cupim',muro:'#7c4a22',casa:'#c98d4b',teto:'#9a3412',povo:'#7c2d12'},
+  {n:'Fortaleza do Vulcão',x:25500,y:18500,k:'aranha',muro:'#3a2a2c',casa:'#5a4244',teto:'#ea580c',povo:'#b91c1c'},
+  {n:'Cidade das Flores',x:14000,y:24800,k:'ant',muro:'#8a9a4a',casa:'#fde2ef',teto:'#db2777',povo:'#a21caf'}];
+const naCidade=(x,y,r)=>CIVS.some(c=>((x-c.x)/r)**2+((y-c.y)/(r*.75))**2<1);
+function drawCivs(){
+  for(const c of CIVS){
+    if(c.x+650<S.cam.x||c.x-650>S.cam.x+W/Z||c.y+520<S.cam.y||c.y-520>S.cam.y+VH/Z) continue;
+    ctx.save(); ctx.translate(c.x,c.y);
+    oval(ctx,0,0,500,370,'rgba(120,95,65,.55)');
+    ctx.strokeStyle='rgba(225,200,150,.5)'; ctx.lineWidth=34;
+    for(const r of [170,320]){ ctx.beginPath(); ctx.ellipse(0,0,r,r*.72,0,0,6.283); ctx.stroke(); }
+    line2(ctx,'rgba(225,200,150,.5)',44,0,0,0,480);
+    for(let i=0;i<46;i++){ const a=i/46*6.283; if(Math.abs(a-1.571)<.15) continue; const x=Math.cos(a)*490, y=Math.sin(a)*362;
+      oval(ctx,x,y+8,30,16,'rgba(0,0,0,.3)'); oval(ctx,x,y-8,27,30,c.muro); oval(ctx,x,y-34,14,9,c.teto); }
+    const casa=(x,y,s)=>{ ctx.save(); ctx.translate(x,y); ctx.scale(s,s); oval(ctx,8,14,42,15,'rgba(0,0,0,.3)');
+      ctx.fillStyle=c.casa; ctx.fillRect(-28,-28,56,42);
+      ctx.fillStyle=c.teto; ctx.beginPath(); ctx.moveTo(-38,-26); ctx.quadraticCurveTo(0,-82,38,-26); ctx.fill();
+      oval(ctx,0,6,9,14,'#2a1a10'); oval(ctx,-17,-12,6,6,'#fde68a'); oval(ctx,17,-12,6,6,'#fde68a'); ctx.restore(); };
+    for(let i=0;i<9;i++){ const a=i/9*6.283+.35; casa(Math.cos(a)*245,Math.sin(a)*176,1); }
+    for(let i=0;i<16;i++){ const a=i/16*6.283+.2; casa(Math.cos(a)*405,Math.sin(a)*296,.8); }
+    casa(-85,0,1.6); casa(85,0,1.6); casa(0,10,2.7);
+    line2(ctx,'#3b2a1a',5,0,-180,0,-245); ctx.fillStyle=c.teto; ctx.beginPath(); ctx.moveTo(0,-245); ctx.lineTo(48,-232+Math.sin(S.t*4)*5); ctx.lineTo(0,-217); ctx.fill();
+    for(let i=0;i<24;i++){ const r=i%2?170:320, a=i*2.4+S.t*(i%3?.09:-.07), x=Math.cos(a)*r, y=Math.sin(a)*r*.72, p=Math.sin(S.t*8+i)*4;
+      oval(ctx,x,y+14,11,4,'rgba(0,0,0,.3)'); line2(ctx,'#21140c',2.5,x,y+3,x-5+p,y+14); line2(ctx,'#21140c',2.5,x,y+3,x+5-p,y+14);
+      oval(ctx,x,y,7,9,c.povo); oval(ctx,x,y-13,9,8,c.povo); oval(ctx,x-3,y-14,3,3.5,'#fff'); oval(ctx,x+3,y-14,3,3.5,'#fff');
+      oval(ctx,x-3,y-13,1.4,1.6,'#111'); oval(ctx,x+3,y-13,1.4,1.6,'#111');
+      line2(ctx,c.povo,2,x-3,y-20,x-8,y-28); line2(ctx,c.povo,2,x+3,y-20,x+8,y-28); }
+    ctx.textAlign='center'; ctx.font='bold 34px sans-serif'; ctx.lineWidth=6; ctx.strokeStyle='#1c120a';
+    ctx.strokeText(c.n,0,-390); ctx.fillStyle='#fff4d6'; ctx.fillText(c.n,0,-390);
+    ctx.restore();
+  }
+}
 function drawBiomas(){
   const P=100;
   if(!tinta){ tinta=document.createElement('canvas'); tinta.width=WW/P; tinta.height=WH/P; const g=tinta.getContext('2d');
@@ -3208,7 +3245,7 @@ function drawBiomas(){
   for(let i=Math.floor(S.cam.x/C)-1;i*C<x1;i++) for(let j=Math.floor(S.cam.y/C)-1;j*C<y1;j++){
     let s=(Math.imul(i,73856093)^Math.imul(j,19349663))>>>0; const R=()=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296;
     R(); const x=(i+R())*C, y=(j+R())*C, b=bioma(x,y), k=.7+R()*.7;
-    if(!b||R()<.3) continue;
+    if(!b||R()<.3||naCidade(x,y,560)) continue;
     ctx.save(); ctx.translate(x,y); ctx.scale(k,k);
     if(b===1){ if(R()<.35){ oval(ctx,8,20,20,6,'rgba(60,35,10,.3)'); oval(ctx,0,0,9,24,'#4f8a4a'); oval(ctx,-14,-4,5,11,'#458043'); oval(ctx,14,4,5,11,'#458043'); oval(ctx,-9,5,7,4,'#458043'); oval(ctx,9,12,7,4,'#458043'); oval(ctx,0,-25,4,3,'#f472b6'); }
       else for(let n=0;n<3;n++) line2(ctx,'rgba(150,105,45,.45)',3,-45,n*14,45,n*14-8); }
@@ -3223,6 +3260,7 @@ function drawBiomas(){
       for(let p=0;p<5;p++) oval(ctx,px+Math.cos(p*1.256)*5,py+Math.sin(p*1.256)*5,4,4,cor); oval(ctx,px,py,3,3,'#f59e0b'); }
     ctx.restore();
   }
+  drawCivs();
   const atual=bioma(S.cam.x+W/Z/2,S.cam.y+VH/Z/2);
   if(atual!==biomaVisto){ biomaVisto=atual; msg(BIOMAS[atual].n); }
 }
@@ -4338,7 +4376,7 @@ function save(){
   if(!S) return;
   try{
     localStorage.setItem(KEY,JSON.stringify({
-      v:10,big:1,map:2,terra:S.terra||0,chefes:S.chefes,alegria:S.alegria,tsol:S.tsol||0,tope:S.tope||0,api:S.api,def:S.def,loja:S.loja,tmed:S.tmed||0,food:S.food,larvae:S.larvae,health:S.health,warm:S.warm,cap:S.cap,t:S.t,clock:S.clock,
+      v:10,big:1,map:2,civ:S.civ,terra:S.terra||0,chefes:S.chefes,alegria:S.alegria,tsol:S.tsol||0,tope:S.tope||0,api:S.api,def:S.def,loja:S.loja,tmed:S.tmed||0,food:S.food,larvae:S.larvae,health:S.health,warm:S.warm,cap:S.cap,t:S.t,clock:S.clock,
       season:S.season,seasonT:S.seasonT,wave:S.wave,waveT:S.waveT,raidT:S.raidT,rv:2,huntT:S.huntT,rain:S.rain,rainT:S.rainT,
       fauna:S.fauna,snd:S.snd,photo:S.photo,march:S.march,cam:S.cam,
       nests:S.nests.map(n=>[n.x|0,n.y|0,n.hp|0,n.owner,n.t|0,n.open?1:0,n.k,n.ally|0,n.def|0,n.pacto?1:0,n.conf|0,n.paz?1:0,n.inv||0]),
@@ -4358,7 +4396,7 @@ function load(){
   try{
     const raw=localStorage.getItem(KEY); if(!raw) return false;
     const d=JSON.parse(raw); if(!d||d.v!==10) return false;
-    S=fresh();
+    S=fresh(); S.civ=d.civ;
     Object.assign(S,{food:d.food,larvae:d.larvae,health:d.health,warm:d.warm,cap:d.cap,t:d.t,clock:d.clock,
       season:d.season,seasonT:d.seasonT,wave:d.wave,waveT:d.waveT,huntT:d.huntT,rain:d.rain,rainT:d.rainT,
       fauna:d.fauna!==false,snd:d.snd!==false,photo:d.photo!==false,march:d.march||'home',cam:d.cam||S.cam});
@@ -4405,12 +4443,15 @@ function placeNests(){
   S.nests=[]; fillNests();
 }
 function fillNests(){
+  if(!S.civ){ S.civ=1; S.nests=S.nests.filter(n=>n.owner||!naCidade(n.x,n.y,900));
+    for(const c of CIVS) for(let i=0;i<5;i++){ const a=i/5*6.283-.95, hp=NHP[c.k];
+      S.nests.push({x:c.x+Math.cos(a)*720,y:c.y+Math.sin(a)*560,k:c.k,r:50,hp,max:hp,owner:0,t:rnd(2,8),open:false}); } }
   let tries=0;
-  while(S.nests.length<90&&tries++<20000){
+  while(S.nests.length<110&&tries++<20000){
     const k=['ant','cupim','aranha'][S.nests.length%3], hp=NHP[k];
     const x=rnd(160,WW-160), y=rnd(190,WH-300);
     if(Math.hypot(x-NEST.x,y-NEST.y)<1200) continue;
-    if(S.nests.some(n=>Math.hypot(n.x-x,n.y-y)<520)) continue;
+    if(naCidade(x,y,900)||S.nests.some(n=>Math.hypot(n.x-x,n.y-y)<520)) continue;
     S.nests.push({x,y,k,r:50,hp,max:hp,owner:0,t:rnd(2,8),open:false});
   }
 }
@@ -4878,6 +4919,7 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'6.5',itens:['🏰 Seis grandes civilizações nos biomas novos, cada uma cercada por ninhos de guarda.']},
   {v:'6.4',itens:['🏞️ Sete biomas pelo mapa e rios com curvas, larguras e cores diferentes.']},
   {v:'6.3',itens:['🗺️ Mapa 10 vezes maior, com mais rios e muito mais ninhos inimigos para explorar.']},
   {v:'6.2',itens:['🌪️ No vendaval o mato chicoteia, o vento carrega formigas e elas correm para se esconder nas moitas, pedras e no ninho.']},
