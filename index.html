@@ -341,7 +341,7 @@ function drawSky(){
 /* rajadas que atravessam o mapa: a mesma onda passa de um tufo para o outro */
 function ventoEm(x,y){
   const t=S.t, onda=Math.sin(t*.9-x*.006-y*.002), raj=Math.pow(Math.max(0,Math.sin(t*.37-x*.0016-y*.0007)),3);
-  return (.35+.25*onda+raj*1.4+.12*Math.sin(t*3.1+x*.05+y*.03))*(1+S.rainI*1.6);
+  return (.35+.25*onda+raj*1.4+.12*Math.sin(t*3.1+x*.05+y*.03))*(1+S.rainI*1.6)*(1+EV.vendaval.f*.8);
 }
 const corpos=new Map(); let ventoT=0, ventoDt=0;
 function fisicaMato(){
@@ -359,14 +359,18 @@ function empurrao(x,y,raio){
 }
 /* mola amortecida: entorta, volta, balança e para */
 function mola(o,alvo,dura,freio){
+  const vf=EV.vendaval.f;
+  if(vf){ /* vendaval: deita para o lado do vento e chicoteia */
+    const x=o.x??0, y=o.y??0; alvo+=vf*(1.1+.9*Math.sin(S.t*7-x*.018)+.45*Math.sin(S.t*12+y*.05+x*.01)); dura*=1.6; }
   o.mv=(o.mv||0)+((alvo-(o.mp||0))*dura-(o.mv||0)*freio)*ventoDt;
-  return o.mp=clamp((o.mp||0)+o.mv*ventoDt,-2,2);
+  return o.mp=clamp((o.mp||0)+o.mv*ventoDt,-3,3);
 }
 /* folhas soltas que o vento carrega */
 const soltas=[];
 function drawFolhasVento(){
   const vw=W/Z, vh=VH/Z, cx=S.cam.x, cy=S.cam.y;
-  while(soltas.length<26) soltas.push({x:cx+rnd(0,vw),y:cy+rnd(0,vh),r:rnd(3,6.5),a:rnd(0,6.283),h:rnd(4,30),c:['#a8762c','#c2701f','#8fa64b','#b98a3c'][ri(0,3)]});
+  const quantas=26+Math.round(70*EV.vendaval.f); if(soltas.length>quantas) soltas.length=quantas;
+  while(soltas.length<quantas) soltas.push({x:cx+rnd(0,vw),y:cy+rnd(0,vh),r:rnd(3,6.5),a:rnd(0,6.283),h:rnd(4,30),c:['#a8762c','#c2701f','#8fa64b','#b98a3c'][ri(0,3)]});
   for(const f of soltas){
     if(f.x<cx-60||f.x>cx+vw+60||f.y<cy-60||f.y>cy+vh+60){ f.x=cx+(f.x>cx+vw?-40:rnd(0,vw)); f.y=cy+rnd(0,vh); }
     const v=ventoEm(f.x,f.y);
@@ -1018,7 +1022,8 @@ function campo(dt){
     getGround(S.season);
     msg('Estação: '+SEASONS[S.season].k); save();
   }
-  if(S.season===3) S.rain=0; /* inverno: só neve */
+  climaTick(dt);
+  if(S.season===3&&clima.chuva!=='on'&&clima.tempestade!=='on') S.rain=0; /* inverno: só neve */
   if(S.rain>0){ S.rain-=dt; if(S.rain<=0){ S.rain=0; S.rainT=rnd(300,480); } }
   else if(S.season!==3){ S.rainT-=dt; if(S.rainT<=0){ S.rain=rnd(25,40); } }
   S.rainI+=((S.rain>0?1:0)-S.rainI)*(dt/(S.rain>0?7:9));
@@ -1503,7 +1508,42 @@ function trabalhar(a,spd,dt){
   best.by=a; moveTo(a,best.x,best.y,spd,dt);
   if(d2(a,best)<14*14){ const folha=S.leaves.includes(best); best.dead=true; best.by=null; a.carry=best.v; a.kind=folha?'grass':'seed'; part(best.x,best.y,folha?'#84cc16':'#c8a97c',4,50); }
 }
+/* ---------- formigas no vendaval: correm para o abrigo e as expostas são carregadas ---------- */
+function acharAbrigo(a){
+  const t=casteloTex[S.season], lista=[{x:NEST.x,y:NEST.y}];
+  for(const m of (t&&t.moitas)||[]) lista.push({x:NEST.x+m.x,y:NEST.y+m.y});
+  for(const c of (mapa&&mapa.coisas)||[]) lista.push(c);
+  let melhor=lista[0], d=1e12; for(const o of lista){ const q=d2(a,o); if(q<d){ d=q; melhor=o; } }
+  return {x:melhor.x+rnd(-14,14),y:melhor.y+rnd(-6,14)};
+}
+function ventoNaFormiga(a,dt){
+  const vf=EV.vendaval.f, L=a.levada;
+  if(L){ L.t+=dt; a.x=clamp(a.x+L.vx*dt,20,WW-20); a.y=clamp(a.y+L.vy*dt,20,WH-20); a.ang=(a.ang||0)+11*dt; a.ph=(a.ph||0)+dt*30;
+    if(L.t>=L.dur){ a.levada=null; a.tonta=.9; a.abrigo=null; } return true; }
+  if(vf<.35||a.ponte||a.elo||a.preso>0||a.luta){ a.abrigo=null; a.abrigada=false; a.tonta=0; return false; }
+  if(a.tonta>0){ a.tonta-=dt; return true; }
+  a.abrigo=a.abrigo||acharAbrigo(a);
+  a.abrigada=d2(a,a.abrigo)<12*12;
+  if(a.abrigada) return true;
+  moveTo(a,a.abrigo.x,a.abrigo.y,(SPD[a.role]||40)*1.7,dt);
+  if(Math.random()<dt*.14*vf){ a.levada={t:0,dur:rnd(1,1.8),vx:rnd(110,220),vy:rnd(-45,45)}; fala(a,['Socorrooo! 🌪️','Me segura! 😱','Tô voando! 🍃'],0); }
+  return true;
+}
+/* desenha a formiga voando, tonta ou escondida; devolve false se ela está normal */
+function drawFormigaVento(a){
+  const L=a.levada;
+  if(L){ const alto=Math.sin(Math.PI*Math.min(1,L.t/L.dur))*55, chao=a.y;
+    oval(ctx,a.x,chao+4,10,4,'rgba(0,0,0,.3)'); a.y-=alto; drawAnt(a); a.y=chao;
+    line('rgba(240,245,250,.6)',1.5,[a.x-34,a.y-alto-6,a.x-14,a.y-alto-4]); line('rgba(240,245,250,.6)',1.5,[a.x-28,a.y-alto+7,a.x-12,a.y-alto+5]); return true; }
+  if(a.abrigada){ const x=a.x, y=a.y, m=Math.sin(S.t*9+x)*1.5;
+    for(const l of [-1,1]){ line('#160b05',1,[x+l*2,y-3,x+l*6+m,y-11]); oval(ctx,x+l*3,y,2.6,2.6,'#fff'); oval(ctx,x+l*3+m*.4,y,1.4,1.4,'#111'); }
+    for(const [dx,dy,an] of [[-8,5,.5],[1,7,-.1],[9,4,-.6]]) oval(ctx,x+dx+m*.6,y+dy,8,4,FOLHAS[S.season][2],an);
+    return true; }
+  if(a.tonta>0){ drawAnt(a); ctx.font='11px sans-serif'; ctx.textAlign='center'; ctx.fillText('💫',a.x,a.y-14); return true; }
+  return false;
+}
 function updateAnt(a,dt){
+  if(ventoNaFormiga(a,dt)) return;
   if(a.role==='child'&&!a.ponte&&!(a.preso>0)){ a.hit=Math.max(0,a.hit-dt); wander(a,38,dt,130,NEST.x,NEST.y+70); return; }
   if(a.ir){ const dx=ARV.x-a.x, dy=ARV.y+40-a.y, d=Math.hypot(dx,dy);
     if(d<60){ for(const u of S.ants) u.ir=0; api().ok=true; api().t=[S.t-120]; msg('Apiário descoberto! Toque na árvore.'); save(); }
@@ -2234,6 +2274,50 @@ function abrirContrato(){
   if(j) j.el.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; if(b.dataset.a==='x') j.el.remove(); else { contratar(b.dataset.a); j.ver(); } };
 }
 $('b-merc').onclick=abrirContrato;
+/* ---------- clima: chuva, neve, tempestade, vendaval e terremoto ---------- */
+const clima={chuva:'auto',neve:'auto',tempestade:'auto',vendaval:'auto',terremoto:'auto'};
+try{ Object.assign(clima,JSON.parse(localStorage.getItem('formigueiroClima')||'{}')); }catch(e){}
+/* força = intensidade atual (0 a 1), dura = tempo que resta do evento, prox = tempo até o próximo sozinho */
+const EV={tempestade:{f:0,dura:0,prox:rnd(420,700),d:[30,45],aviso:'⛈️ Tempestade chegando!'},
+  vendaval:{f:0,dura:0,prox:rnd(200,400),d:[18,30],aviso:'🌪️ Vendaval!'},
+  terremoto:{f:0,dura:0,prox:rnd(500,900),d:[6,10],aviso:'🌋 Terremoto!'}};
+let raio=0, proxRaio=3, proxSom=0, rachas=[];
+function climaTick(dt){
+  for(const k in EV){ const e=EV[k], m=clima[k];
+    if(m==='auto'){ if(e.dura>0) e.dura-=dt; else if((e.prox-=dt)<=0){ e.prox=rnd(400,800); if(!(k==='tempestade'&&(clima.chuva==='off'||S.season===3))){ e.dura=rnd(...e.d); msg(e.aviso); } } }
+    else e.dura=0;
+    const quer=m==='on'||(m==='auto'&&e.dura>0)?1:0;
+    e.f=clamp(e.f+(quer?dt/2:-dt/3),0,1); }
+  const temp=EV.tempestade.f, vento=EV.vendaval.f, tremor=EV.terremoto.f;
+  if(clima.chuva==='on'||temp>0&&(clima.tempestade==='on'||EV.tempestade.dura>0)) S.rain=Math.max(S.rain,2);
+  else if(clima.chuva==='off') S.rain=0;
+  /* raios e trovões */
+  raio=Math.max(0,raio-dt*3);
+  if(temp>.5&&(proxRaio-=dt)<=0){ proxRaio=rnd(2,6); raio=1; const x=rnd(.15,.85); EV.tempestade.x=x; setTimeout(()=>{ burst(1.2,.35,90,.7); burst(.5,.2,220,.8); },rnd(150,700)); }
+  if(vento>0) S.spdMul*=1-.25*vento;
+  if(vento>.3&&(proxSom-=dt)<=0){ proxSom=.7; burst(1.1,.09*vento,rnd(350,650),3); }
+  if(tremor>0){
+    S.shake=Math.max(S.shake||0,.55*tremor);
+    if(!rachas.length) for(let i=0;i<9;i++){ let x=S.cam.x+rnd(0,W/Z), y=S.cam.y+rnd(0,VH/Z), a=rnd(0,6.283); const p=[x,y]; for(let j=0;j<7;j++){ a+=rnd(-.8,.8); x+=Math.cos(a)*rnd(12,30); y+=Math.sin(a)*rnd(12,30); p.push(x,y); } rachas.push(p); }
+    if(Math.random()<dt*14*tremor) puff(S.cam.x+rnd(0,W/Z),S.cam.y+rnd(0,VH/Z),'#a58a66',rnd(5,11),1,rnd(-20,20),-10);
+    if(Math.random()<dt*5) burst(.45,.22*tremor,rnd(50,110),.8);
+  } else rachas=[];
+}
+function drawRachas(){
+  const f=EV.terremoto.f; if(!f) return;
+  ctx.save(); ctx.globalAlpha=f; for(const p of rachas){ line('#160b04',4,p); line('rgba(255,220,170,.25)',1,p); } ctx.restore();
+}
+/* o que aparece por cima da tela: escuridão, raio e riscos de vento */
+function drawClimaTela(w,h){
+  const temp=EV.tempestade.f, vento=EV.vendaval.f, t=performance.now()/1000;
+  if(temp){ ctx.fillStyle='rgba(8,12,30,'+(.3*temp)+')'; ctx.fillRect(0,0,w,h); }
+  if(raio>0){ ctx.fillStyle='rgba(225,235,255,'+(.6*raio*raio)+')'; ctx.fillRect(0,0,w,h);
+    let x=(EV.tempestade.x||.5)*w, y=0; const p=[x,y]; for(let i=1;i<9;i++){ x+=Math.sin(i*91.7+x)*26; y+=h*.065; p.push(x,y); }
+    ctx.globalAlpha=raio; line('rgba(150,190,255,.5)',9,p); line('#fff',3,p); ctx.globalAlpha=1; }
+  if(vento){ ctx.strokeStyle='rgba(235,240,245,'+(.3*vento)+')'; ctx.lineWidth=1.6; ctx.beginPath();
+    for(let i=0;i<34;i++){ const x=((i*137.5+t*(700+i*9))%(w+200))-100, y=(i*89)%h+Math.sin(t*3+i)*14; ctx.moveTo(x,y); ctx.quadraticCurveTo(x+35,y-5,x+70+(i%4)*14,y+2); } ctx.stroke(); }
+}
+
 /* ---------- clima de Natal ---------- */
 let natal=true; try{ natal=localStorage.getItem('formigueiroNatal')!=='0'; }catch(e){}
 const LUZ=['#ff4b4b','#ffd84a','#4ade80','#60a5fa'];
@@ -2261,10 +2345,10 @@ const neve=Array.from({length:110},()=>({x:Math.random(),y:Math.random(),r:rnd(.
 function drawNeve(w,h){
   /* nunca chove e neva ao mesmo tempo: a neve some antes das primeiras gotas */
   const some=1-clamp(((S&&S.rainI)||0)*10,0,1);
-  if(!natal||!some) return;
+  if(!some||clima.neve==='off'||(clima.neve!=='on'&&!natal)) return;
   const t=performance.now()/1000;
   ctx.fillStyle='rgba(255,255,255,'+(.85*some)+')'; ctx.beginPath();
-  for(const n of neve){ const x=((n.x+t*.012+Math.sin(t+n.f)*.012)%1)*w, y=((n.y+t*n.v)%1)*h; ctx.moveTo(x+n.r,y); ctx.arc(x,y,n.r,0,6.283); }
+  for(const n of neve){ const x=((n.x+t*(.012+.25*(EV.vendaval.f>.5?1:0))+Math.sin(t+n.f)*.012)%1)*w, y=((n.y+t*n.v)%1)*h; ctx.moveTo(x+n.r,y); ctx.arc(x,y,n.r,0,6.283); }
   ctx.fill();
 }
 /* "Jingle Bells" (domínio público) bem baixinho, de vez em quando */
@@ -2419,7 +2503,7 @@ function drawCastelo(){
   ctx.drawImage(t,NEST.x-380,NEST.y-320,760,640);
   for(const m of t.moitas){
     const x=NEST.x+m.x*1, y=NEST.y+m.y, v=ventoEm(x,y);
-    const sk=mola(m,v*.55+empurrao(x,y,m.r+14)*.9,50,3.5)*.14+Math.sin(S.t*3+x)*v*.015;
+    const sk=mola(m,v*.55+empurrao(x,y,m.r+14)*.9,50,3.5)*(.14+.08*EV.vendaval.f)+Math.sin(S.t*3+x)*v*.015;
     ctx.save(); ctx.translate(x,y+m.r); ctx.transform(1,0,-sk,1,0,0); ctx.drawImage(m.img,-65,-65-m.r,130,130);
     if(natal){ const i=Math.abs(m.x+m.y)|0; oval(ctx,-m.r*.2,-m.r*1.5,m.r*.4,m.r*.13,'rgba(245,250,255,.55)');
       if(i%2===0) for(let j=0;j<3;j++) luzinha((j-1)*m.r*.6,-m.r+(j===1?7:-2),i+j,S.t); }
@@ -2974,7 +3058,7 @@ function drawMato(){
     const img=molde(c.tipo,c.v,S.season);
     if(c.tipo!=='m'){ ctx.drawImage(img,c.x-d,c.y-d,d*2,d*2); continue; }
     const v=ventoEm(c.x,c.y), dobra=mola(c,v*.55+empurrao(c.x,c.y,55*c.k)*.9,45,3.5);
-    const sk=dobra*.14+Math.sin(S.t*3+c.x)*v*.015, pe=34*c.k;
+    const sk=dobra*(.14+.08*EV.vendaval.f)+Math.sin(S.t*3+c.x)*v*.015, pe=34*c.k;
     ctx.save(); ctx.translate(c.x,c.y+pe); ctx.transform(1,0,-sk,1,0,0); ctx.drawImage(img,-d,-d-pe,d*2,d*2); ctx.restore();
   }
 }
@@ -3016,14 +3100,17 @@ function atmosfera(){
 function drawField(){
   marcarLuta();
   const g=getGround(S.season);
+  /* o mesmo tremor vale para o chão e para tudo que está em cima dele */
+  const q=EV.terremoto.f, agora=performance.now()/1000, forca=(S.shake||0)*14;
+  const tx=rnd(-1,1)*forca+Math.sin(agora*31)*7*q, ty=rnd(-1,1)*forca+Math.sin(agora*23)*4*q;
   ctx.drawImage(g,S.cam.x*GS,S.cam.y*GS,W/Z*GS,VH/Z*GS,0,0,W,VH);
-  ctx.save(); ctx.scale(Z,Z); ctx.translate(-S.cam.x,-S.cam.y);
-  if(S.shake>0) ctx.translate(rnd(-1,1)*S.shake*14,rnd(-1,1)*S.shake*14);
+  if(tx||ty) ctx.drawImage(g,S.cam.x*GS,S.cam.y*GS,W/Z*GS,VH/Z*GS,tx*Z,ty*Z,W,VH); /* por cima do parado, sem deixar borda vazia */
+  ctx.save(); ctx.scale(Z,Z); ctx.translate(-S.cam.x+tx,-S.cam.y+ty);
   fisicaMato(); drawGrass();
   if(S.season===3){ ctx.fillStyle='rgba(238,244,250,.15)'; ctx.fillRect(S.cam.x,S.cam.y,W/Z,VH/Z); }
   for(const p of S.puddles) drawPuddle(p);
   drawRios();
-  drawMato(); drawFolhasVento();
+  drawRachas(); drawMato(); drawFolhasVento();
   for(const m of S.marcas){ ctx.globalAlpha=clamp(m.l/6,0,1)*.65; ctx.drawImage(soft(m.verde?'#1a2e05':'#140c06'),m.x-m.R,m.y-m.R*.7,m.R*2,m.R*1.4); } ctx.globalAlpha=1;
   drawShrooms();
   drawNinho();
@@ -3073,7 +3160,8 @@ function drawField(){
   marcarOcultas();
   const noAlto=a=>a.voando||(a.ponte&&voa(a));
   for(const a of S.ants) if(a.elo) nadando(a,.9);
-  for(const a of S.ants){ if(a.elo||a.oculta||noAlto(a)) continue;
+  for(const a of S.ants){ if(a.elo||noAlto(a)) continue;
+    if(drawFormigaVento(a)||a.oculta) continue;
     if(a.nadando||naAgua(a)) nadando(a,1); else if(a.sobre){ oval(ctx,a.x+4,a.y+7,13,5,'rgba(0,0,0,.35)'); a.y-=5; drawAnt(a); a.y+=5; } else drawAnt(a); }
   { // casal de taturanas: perambula longe do ninho, como os outros insetos
     const t=performance.now()/1000;
@@ -3136,7 +3224,7 @@ function drawField(){
   ctx.strokeStyle='rgba(190,215,245,.6)'; ctx.lineWidth=1;
   for(const d of S.drops){ ctx.beginPath(); ctx.moveTo(d.x,d.y); ctx.lineTo(d.x+d.vx*.014,d.y+d.l); ctx.stroke(); }
   ctx.fillStyle='rgba(255,255,255,.9)';
-  for(const f of S.rainI>.1?[]:S.flakes){ ctx.beginPath(); ctx.arc(f.x,f.y,f.s,0,6.283); ctx.fill(); }
+  for(const f of S.rainI>.1||clima.neve==='off'?[]:S.flakes){ ctx.beginPath(); ctx.arc(f.x,f.y,f.s,0,6.283); ctx.fill(); }
   ctx.restore();
   if(S.night>.02){
     ctx.fillStyle='rgba(12,22,64,'+(S.night*.56)+')'; ctx.fillRect(0,0,W,VH);
@@ -3145,7 +3233,7 @@ function drawField(){
   }
   if(S.rainI>.02){ ctx.fillStyle='rgba(24,36,58,'+(S.rainI*.2)+')'; ctx.fillRect(0,0,W,VH); }
   atmosfera();
-  drawJanelas(); drawSky(); drawFx(); drawNeve(W,VH); drawBars(); drawLens();
+  drawJanelas(); drawSky(); drawFx(); drawClimaTela(W,VH); drawNeve(W,VH); drawBars(); drawLens();
 }
 function drawBars(){
   ctx.fillStyle='rgba(0,0,0,.35)';
@@ -4466,6 +4554,7 @@ function montarUI(){
   if(window.ResizeObserver) new ResizeObserver(girou).observe($('stage'));
 }
 montarUI();
+const botoesClima=[];
 { const b=document.createElement('button'); b.textContent='🏁 Pista de corrida'; b.style.cssText='border:0;border-radius:8px;background:#d9a441;color:#2b1a00;font-weight:700';
   b.onclick=()=>{ if(!S||S.mode!=='field') return; S.seguir=S.seguirCorrida=false; S.cam={x:clamp(PISTA.x-W/Z/2,0,WW-W/Z),y:clamp(PISTA.y-VH/Z/2,0,WH-VH/Z)}; abrir(''); setWar(); msg('Pista de corrida. Afaste com dois dedos para ver inteira.'); };
   $('reino').appendChild(b); }
@@ -4473,6 +4562,14 @@ montarUI();
   b.textContent=nome(); b.style.cssText='border:0;border-radius:8px;background:#b91c1c;color:#fff;font-weight:700';
   b.onclick=()=>{ natal=!natal; b.textContent=nome(); try{ localStorage.setItem('formigueiroNatal',natal?'1':'0'); }catch(e){} };
   $('reino').appendChild(b); }
+for(const [k,rotulo] of [['chuva','🌧️ Chuva'],['neve','❄️ Neve'],['tempestade','⛈️ Tempestade'],['vendaval','🌪️ Vendaval'],['terremoto','🌋 Terremoto']]){
+  const b=document.createElement('button'), pintar=()=>{ b.textContent=rotulo+': '+{auto:'automático',on:'ligado',off:'desligado'}[clima[k]];
+    b.style.cssText='border:0;border-radius:8px;color:#fff;font-weight:700;background:'+{auto:'#475569',on:'#1d4ed8',off:'#3f3a34'}[clima[k]]; };
+  b.onclick=()=>{ clima[k]={auto:'on',on:'off',off:'auto'}[clima[k]];
+    if(k==='neve'&&clima.neve==='on'){ if(clima.chuva==='on') clima.chuva='off'; if(clima.tempestade==='on') clima.tempestade='off'; }
+    try{ localStorage.setItem('formigueiroClima',JSON.stringify(clima)); }catch(e){}
+    for(const atual of botoesClima) atual(); };
+  pintar(); botoesClima.push(pintar); $('reino').appendChild(b); }
 { const at=document.createElement('div'); at.id='atalhos'; $('gamebody').appendChild(at);
   const doca=$('doca'), subir=()=>{ at.style.bottom=(doca.offsetHeight+14)+'px'; };
   if(window.ResizeObserver) new ResizeObserver(subir).observe(doca); subir(); }
@@ -4620,14 +4717,15 @@ function frame(ts){
   const jogo=ctx; ctx=tela.getContext('2d');
   try{
     ctx.setTransform(dp,0,0,dp,0,0); ctx.textAlign='center'; ctx.textBaseline='middle';
-    F=Math.min(LW,LH*1.3); HOR=Math.round(LH*.34);
+    F=Math.min(LW,LH*1.3); HOR=Math.round(LH*.34+rnd(-1,1)*9*EV.terremoto.f);
     textura(); moverCamera(dt,t); co=Math.cos(cam.a); se=Math.sin(cam.a);
     ceu(); desenharChao();
     itens=[]; cenario(t); arquibancadas(t); CORREDORAS.forEach(formiga);
     for(const e of EFEITOS) placa(e.x,e.y,e.tipo==='confete'?40:14,()=>{ const k=e.vida/e.max; ctx.globalAlpha=Math.min(1,k);
       if(e.tipo==='confete'){ ctx.fillStyle=e.cor; ctx.fillRect(0,0,7,5); } else oval(ctx,0,0,(e.r||3)*(e.tipo==='fumaca'?2-k:k),(e.r||3)*(e.tipo==='fumaca'?2-k:k),e.tipo==='fumaca'?'rgba(225,215,200,.5)':'rgb('+e.cor+')'); });
     itens.sort((a,b)=>b.d-a.d).forEach(i=>i.f(i.v));
-    drawNeve(LW,LH);
+    for(let i=0,n=Math.round(S.rainI*90);i<n;i++){ const x=(i*97.3+ts*.1)%LW, y=(i*53.7+ts*.9)%LH; line('rgba(190,215,245,.55)',1.2,[x,y,x-4,y+16]); }
+    drawClimaTela(LW,LH); drawNeve(LW,LH);
     /* placar */
     const C=corrida, ordem=CORREDORAS.slice().sort((a,b)=>(a.pos||9)-(b.pos||9)||b.p-a.p);
     const titulo=C.fase==='largada'?(C.tempo>1?'Largada em '+Math.ceil(C.tempo-1):'JÁ!'):C.fase==='corrida'?(C.chegada.length?'🏆 '+C.chegada[0].nome+' venceu!':'Volta '+Math.min(VOLTAS,1+Math.floor(ordem[0].p/6.2832))+' de '+VOLTAS):'Pit stop: '+Math.ceil(C.tempo)+'s';
@@ -4646,6 +4744,9 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'6.2',itens:['🌪️ No vendaval o mato chicoteia, o vento carrega formigas e elas correm para se esconder nas moitas, pedras e no ninho.']},
+  {v:'6.1',itens:['🌋 No terremoto agora o chão treme junto com todo o mapa.']},
+  {v:'6.0',itens:['⛈️ Novos: tempestade com raios, vendaval e terremoto.','🌦️ Em Reino dá para ligar, desligar ou deixar automático: chuva, neve, tempestade, vendaval e terremoto.']},
   {v:'5.9',itens:['🕷️ As tocas das aranhas e das lacraias foram retiradas do ninho principal.']},
   {v:'5.8',itens:['🌧️ Chuva e neve não caem mais juntas. No inverno só neva.']},
   {v:'5.7',itens:['🎄 Clima de Natal: neve, luzinhas, árvore com presentes, gorrinhos e sinos. Dá para desligar em Reino.']},
