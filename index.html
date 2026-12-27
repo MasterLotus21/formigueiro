@@ -3346,7 +3346,8 @@ function abrirMapa(){
     ponto(cx,cy,10,'#fff');
     requestAnimationFrame(desenhar);
   };
-  const fechar=document.createElement('button'); fechar.textContent='Fechar mapa'; fechar.style.cssText='font:700 16px sans-serif;padding:13px 30px;border:0;border-radius:24px;background:#d9a441;color:#2b1a00';
+  const dica=document.createElement('div'); dica.textContent='🤏 Abra dois dedos para voltar'; dica.style.cssText='font:700 15px sans-serif;color:#f3dca6;pointer-events:none';
+  tela.append(c,dica); document.body.appendChild(tela);
   tela.append(c,fechar); document.body.appendChild(tela);
   const calmo=matchMedia('(prefers-reduced-motion: reduce)').matches, T=calmo?1:750, curva='cubic-bezier(.22,.8,.24,1)';
   const origem=(x,y)=>{ c.style.transformOrigin=(x/WW*100)+'% '+(y/WH*100)+'%'; };
@@ -3356,10 +3357,18 @@ function abrirMapa(){
   origem(S.cam.x+W/Z/2,S.cam.y+VH/Z/2);
   tela.animate([{opacity:0},{opacity:1}],{duration:T*.6,easing:'ease-out'});
   c.animate([{transform:'scale(5)'},{transform:'scale(1)'}],{duration:T,easing:curva});
-  fechar.animate([{opacity:0,transform:'translateY(24px)'},{opacity:0,offset:.5},{opacity:1,transform:'translateY(0)'}],{duration:T*1.2});
-  c.onclick=ev=>{ if(fechando) return; const r=c.getBoundingClientRect(), x=(ev.clientX-r.left)/r.width*WW, y=(ev.clientY-r.top)/r.height*WH;
+  /* vai até o ponto da tela; fora do mapa, só volta para onde estava */
+  const irPara=(tx,ty)=>{ if(fechando) return; const r=c.getBoundingClientRect(), x=(tx-r.left)/r.width*WW, y=(ty-r.top)/r.height*WH;
+    if(x<0||y<0||x>WW||y>WH) return sair();
     origem(x,y); sair(()=>{ S.seguir=S.seguirCorrida=false; Z=.8; S.cam={x:clamp(x-W/Z/2,0,WW-W/Z),y:clamp(y-VH/Z/2,0,WH-VH/Z)}; setWar(); }); };
-  fechar.onclick=()=>sair();
+  const toques=new Map(); let inicio=0, pincou=false;
+  const par=()=>{ const [p,q]=[...toques.values()]; return {d:Math.hypot(p.x-q.x,p.y-q.y),x:(p.x+q.x)/2,y:(p.y+q.y)/2}; };
+  tela.onpointerdown=ev=>{ if(!toques.size) pincou=false; toques.set(ev.pointerId,{x:ev.clientX,y:ev.clientY}); if(toques.size===2){ inicio=par().d; pincou=true; } };
+  tela.onpointermove=ev=>{ if(!toques.has(ev.pointerId)) return; toques.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    if(toques.size===2){ const m=par(); if(m.d>inicio*1.25&&m.d-inicio>30) irPara(m.x,m.y); } };
+  tela.onpointerup=tela.onpointercancel=ev=>toques.delete(ev.pointerId);
+  c.onclick=ev=>{ if(!pincou) irPara(ev.clientX,ev.clientY); };
+  tela.onwheel=ev=>{ ev.preventDefault(); if(ev.deltaY<0) irPara(ev.clientX,ev.clientY); };
   requestAnimationFrame(desenhar);
 }
 function drawBiomas(){
@@ -5035,6 +5044,7 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'7.0',itens:['🤏 No mapa, abra dois dedos para voltar ao jogo, sem botão.']},
   {v:'6.9',itens:['✨ Mapa mais bonito, com entrada e saída suaves.']},
   {v:'6.8',itens:['🗺️ Mais zoom para afastar e um mapa completo: toque num lugar para ir até lá.']},
   {v:'6.7',itens:['🌦️ Cada bioma tem o próprio clima: areia no deserto, garoa no pântano, neve na neve e cinzas no vulcão.']},
