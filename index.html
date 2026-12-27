@@ -3348,7 +3348,6 @@ function abrirMapa(){
   };
   const dica=document.createElement('div'); dica.textContent='🤏 Abra dois dedos para voltar'; dica.style.cssText='font:700 15px sans-serif;color:#f3dca6;pointer-events:none';
   tela.append(c,dica); document.body.appendChild(tela);
-  tela.append(c,fechar); document.body.appendChild(tela);
   const calmo=matchMedia('(prefers-reduced-motion: reduce)').matches, T=calmo?1:750, curva='cubic-bezier(.22,.8,.24,1)';
   const origem=(x,y)=>{ c.style.transformOrigin=(x/WW*100)+'% '+(y/WH*100)+'%'; };
   const sair=fim=>{ if(fechando) return; fechando=true; const d=T*.8;
