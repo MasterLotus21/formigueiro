@@ -2391,7 +2391,7 @@ function buildCastelo(est){
   const w=760,h=640,c=document.createElement('canvas'); c.width=Math.round(w*SCALE); c.height=Math.round(h*SCALE);
   const g=c.getContext('2d'); g.setTransform(SCALE,0,0,SCALE,w/2*SCALE,h/2*SCALE); g.lineCap='round';
   /* trilhas de terra gastas pelas patas */
-  for(const [x0,y0,x1,y1] of [[0,-60,0,-285],[0,60,0,285],[-60,30,-218,80],[60,30,218,80]]){ const n=60, f=rnd(0,6);
+  for(const [x0,y0,x1,y1] of [[0,-60,0,-285],[0,60,0,285]]){ const n=60, f=rnd(0,6);
     for(let i=0;i<n;i++){ const k=i/n, x=x0+(x1-x0)*k+Math.sin(k*7+f)*7, y=y0+(y1-y0)*k; oval(g,x,y,13,9,'rgba(214,176,124,.07)'); for(let q=0;q<3;q++) grain(g,x+rnd(-14,14),y+rnd(-9,9),rnd(.5,1.3),SOIL.own[ri(0,5)],rnd(.9,1.25)); } }
   /* cerca viva irregular, aberta ao norte e ao sul */
   const pts=[];
@@ -2412,35 +2412,6 @@ function buildCastelo(est){
   }
   const nome=(x,y,t)=>{ g.font='9px ui-sans-serif'; g.textAlign='center'; g.fillStyle='rgba(0,0,0,.6)'; g.fillText(t,x+1,y+1); g.fillStyle='rgba(255,255,255,.85)'; g.fillText(t,x,y); };
   const boca=(x,y,rx,ry)=>{ oval(g,x,y,rx+4,ry+3,'rgba(45,24,10,.8)'); oval(g,x,y,rx,ry,'#24130a'); oval(g,x,y+2,rx*.75,ry*.75,'#0d0603'); oval(g,x,y+4,rx*.45,ry*.5,'#030101'); };
-  /* toca da aranha: moita fechada, galhos secos e teias */
-  { const x=-218,y=12;
-    oval(g,x,y+34,82,30,'rgba(20,10,3,.4)');
-    for(const [dx,dy,r] of [[-30,-34,30],[26,-38,32],[0,-52,28],[-48,-2,28],[48,-6,28]]) folhagem(g,x+dx,y+dy,r,est);
-    mound(g,x,y+16,52,.68,SOIL.own);
-    for(let i=0;i<13;i++){ const a=3.3+i*.23; galho(g,x+Math.cos(a)*60,y+40+Math.sin(a)*22,x+Math.cos(a)*14+rnd(-8,8),y-30+rnd(-14,10),rnd(2,5)); }
-    boca(x,y+28,21,16);
-    for(const [cx,cy,R] of [[-20,-6,42],[30,-26,30],[0,28,27],[46,24,20],[-50,20,22]]){ const n=11; g.strokeStyle='rgba(245,248,252,.6)'; g.lineWidth=.6;
-      const raio=Array.from({length:n},(_,i)=>[i/n*6.283+rnd(-.2,.2),R*rnd(.75,1.25)]);
-      for(const [a,l] of raio){ g.beginPath(); g.moveTo(x+cx,y+cy); g.lineTo(x+cx+Math.cos(a)*l,y+cy+Math.sin(a)*l); g.stroke(); }
-      for(let m=1;m<=5;m++){ g.beginPath(); for(let i=0;i<=n;i++){ const [a,l]=raio[i%n]; const q=l*m/5.6; g.quadraticCurveTo(x+cx+Math.cos(a-.28)*q*.86,y+cy+Math.sin(a-.28)*q*.86,x+cx+Math.cos(a)*q,y+cy+Math.sin(a)*q); } g.stroke(); } }
-    for(const [ex,ey,r] of [[-38,42,7],[-27,49,5],[36,44,6]]){ const e=g.createRadialGradient(x+ex-2,y+ey-2,1,x+ex,y+ey,r); e.addColorStop(0,'#fffdf5'); e.addColorStop(1,'#b9b2a3'); oval(g,x+ex,y+ey,r,r*.85,e); }
-    capim(g,x-56,y+46,24,est); capim(g,x+58,y+42,28,est);
-    nome(x,y-78,'toca das aranhas'); }
-  /* toca da lacraia: tronco caído oco, pedras e musgo */
-  { const x=218,y=12;
-    oval(g,x,y+38,84,28,'rgba(20,10,3,.4)');
-    for(const [dx,dy,r] of [[-34,-36,29],[22,-42,31],[52,-10,27]]) folhagem(g,x+dx,y+dy,r,est);
-    for(const [dx,dy,r] of [[-52,28,17],[56,34,19],[38,48,10],[-36,46,11]]) stone(g,x+dx,y+dy,r);
-    const tr=g.createLinearGradient(0,y-24,0,y+34); tr.addColorStop(0,'#94704a'); tr.addColorStop(.45,'#66462a'); tr.addColorStop(1,'#2e1c0e');
-    g.fillStyle=tr; g.beginPath(); g.moveTo(x-58,y-10); g.quadraticCurveTo(x-4,y-34,x+56,y-16); g.quadraticCurveTo(x+70,y+8,x+54,y+32); g.quadraticCurveTo(x,y+18,x-52,y+36); g.fill();
-    for(let i=0;i<70;i++){ const px=x+rnd(-52,50), py=y+rnd(-18,24); g.strokeStyle=Math.random()<.6?'rgba(30,15,6,.55)':'rgba(200,160,110,.35)'; g.lineWidth=rnd(.6,1.8); g.beginPath(); g.moveTo(px,py); g.quadraticCurveTo(px+8,py+rnd(-3,3),px+rnd(10,20),py+rnd(-3,3)); g.stroke(); }
-    galho(g,x+24,y-18,x+48,y-52,7);
-    oval(g,x-52,y+13,19,24,'#4a2c16'); oval(g,x-52,y+13,16,21,'#a87c4e'); oval(g,x-52,y+13,12,17,'#6e4a2a'); boca(x-52,y+15,8,13);
-    boca(x+4,y+24,17,13);
-    for(let i=0;i<260;i++) oval(g,x+rnd(-46,52),y+rnd(-24,-6),rnd(.8,2.4),rnd(.6,1.6),FOLHAS[est][ri(0,3)]);
-    for(const [mx,my,r] of [[38,-20,9],[50,-12,6],[-20,-24,7]]){ oval(g,x+mx,y+my+3,r*.3,r*.6,'#cbbd9c'); oval(g,x+mx,y+my-r*.3,r,r*.65,'#a8622f'); oval(g,x+mx-r*.3,y+my-r*.55,r*.35,r*.2,'rgba(255,235,200,.6)'); }
-    capim(g,x-66,y+44,22,est); capim(g,x+66,y+46,28,est);
-    nome(x,y-78,'toca das lacraias'); }
   return c;
 }
 function drawCastelo(){
@@ -4359,7 +4330,6 @@ function tap(p){
     for(const l of S.leaves){ if(Math.hypot(l.x-wx,l.y-wy)<20){ l.mark=1; blip(520,.05,'square',.06); msg('Folha marcada.'); return; } }
     if(tameAt(wx,wy)) return;
     for(const b of S.butts){ if(Math.hypot(b.x-wx,b.y-wy)<20){ S.butts=S.butts.filter(x=>x!==b); S.food+=2; part(b.x,b.y,'#fde68a',5,50); blip(1000,.08,'sine',.09,1.3); return; } }
-    for(const sp in CASAS){ const h=CASAS[sp]; if(Math.abs(wx-h.x)<64&&wy>h.y-85&&wy<h.y+80){ const q=S.pets.filter(w=>w.sp===sp).length; msg(h.n+': '+(q?q+(q>1?' moradoras':' moradora')+'. Aqui elas descansam e se curam mais rápido.':'vazia. Capture '+(sp==='aranha'?'uma aranha':'uma lacraia')+' para morar aqui.')); return; } }
     for(const n of S.nests){ if(Math.hypot(n.x-wx,n.y-wy)<n.r+18){ const agora=performance.now(), duplo=toqueNinho.n===n&&agora-toqueNinho.t<600; toqueNinho={n,t:duplo?0:agora}; if(!n.owner&&duplo){ alternarPaz(n); return; } if(!n.owner&&n.paz){ msg('❤ Ninho em paz. Toque duas vezes para desfazer.'); return; } S.target=n; if(n.owner){ openRoom('own'); msg('Seu ninho conquistado: rende comida e aumenta a colônia.'); return; } msg(n.open?'Arrombado: use Invadir.':'Ninho rival marcado.'); blip(420,.07,'square',.07); return; } }
   }
 }
@@ -4676,6 +4646,7 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'5.9',itens:['🕷️ As tocas das aranhas e das lacraias foram retiradas do ninho principal.']},
   {v:'5.8',itens:['🌧️ Chuva e neve não caem mais juntas. No inverno só neva.']},
   {v:'5.7',itens:['🎄 Clima de Natal: neve, luzinhas, árvore com presentes, gorrinhos e sinos. Dá para desligar em Reino.']},
   {v:'5.6',itens:['🚗 As formigas de corrida agora pilotam carros de rally, na vista de cima e no 3D.']},
