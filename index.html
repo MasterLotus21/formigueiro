@@ -318,7 +318,7 @@ function decor(g,i){
     for(const [w,c,o] of [[9,'rgba(0,0,0,.3)',5],[7,'#4a321d',0],[2,'#8a6642',-1.5]]){ g.strokeStyle=c; g.lineWidth=w; g.beginPath(); g.moveTo(x+o,y+o); g.lineTo(ex+o,ey+o); g.moveTo((x+ex)/2+o,(y+ey)/2+o); g.lineTo((x+ex)/2+Math.cos(a+.9)*L*.3+o,(y+ey)/2+Math.sin(a+.9)*L*.3+o); g.stroke(); } }
 }
 function drawShrooms(){
-  for(const [bi,bj] of blocos(40)) for(const m of shrooms){ noBloco(m,bi,bj);
+  for(const [bi,bj] of blocos(40)) for(const m of shrooms){ noBloco(m,bi,bj); if(BIOMAS[bioma(m.x,m.y)].mato===0) continue;
     if(S.season===3) continue;
     const r=m.r*.75;
     oval(ctx,m.x+3,m.y+4,r*1.1,r*.6,'rgba(0,0,0,.3)');
@@ -385,7 +385,7 @@ function drawGrass(){
   ctx.lineCap='round';
   for(const [bi,bj] of blocos(40))
   for(let i=0;i<list.length;i++){
-    const g=list[i]; noBloco(g,bi,bj);
+    const g=list[i]; noBloco(g,bi,bj); if(BIOMAS[bioma(g.x,g.y)].mato===0) continue;
     if(g.x<x0||g.x>x1||g.y<y0||g.y>y1) continue;
     ctx.strokeStyle='rgba(0,0,0,.2)'; ctx.lineWidth=1.5;
     const v=ventoEm(g.x,g.y), dobra=mola(g,v*.45+empurrao(g.x,g.y,26)*1.3,90,5);
@@ -576,7 +576,7 @@ const voa=a=>a.role==='wasp'||a.role==='dragon'||a.sp==='mosquito'||a.merc==='mo
 function naAgua(a){
   if(!mapa||S.mode!=='field'||!Number.isFinite(a.x)) return false;
   if(voa(a)||a.voando||a.sobre) return false;
-  for(const r of mapa.rios){ const p=r.pts, i=clamp(Math.floor((a.x+60)/40),0,p.length-2), u=p[i], v=p[i+1], dx=v.x-u.x, dy=v.y-u.y;
+  for(const r of mapa.rios){ if(a.x<r.pts[0].x||a.x>r.pts[r.pts.length-1].x) continue; const p=r.pts, i=clamp(Math.floor((a.x-p[0].x)/40),0,p.length-2), u=p[i], v=p[i+1], dx=v.x-u.x, dy=v.y-u.y;
     if(Math.abs((a.x-u.x)*dy-(a.y-u.y)*dx)/Math.hypot(dx,dy)<r.larg/2-8) return true; }
   return false;
 }
@@ -3010,10 +3010,11 @@ function montarMapa(){
   const key=S.nests.map(n=>(n.x|0)+','+(n.y|0)).join(';');
   if(mapa&&mapa.key===key) return mapa;
   const R=semente(2025), rios=[];
-  for(const [y0,amp,larg,f] of [[6100,100,150,.0031],[4800,170,185,.0024],[2500,150,170,.0027],[11500,170,180,.0022],[17000,140,160,.0029],[22500,180,190,.0025]]){
-    const pts=[]; for(let x=-60;x<=WW+60;x+=40) pts.push({x,y:y0+Math.sin(x*f+y0)*amp+Math.sin(x*f*2.7)*amp*.3});
+  for(const [y0,amp,larg,f,x0,x1,cai,agua] of [[6100,100,150,.0031,-60,11000,0],[4800,520,90,.0009,-60,9000,-1500],[2500,160,250,.0012,-60,WW+60,700],
+      [9500,650,115,.0008,12000,WW+60,2600,'oasis'],[13500,330,300,.0007,-60,13000,3200,'pantano'],[23500,800,135,.0006,5000,WW+60,-3200,'escura']]){
+    const base=x=>y0+Math.sin(x*f+y0)*amp+Math.sin(x*f*2.7+1)*amp*.3+Math.sin(x*f*6.1)*amp*.08+cai*(x-x0)/(x1-x0);
+    const pts=[]; for(let x=x0;x<=x1;x+=40) pts.push({x,y:base(x)});
     /* o rio contorna os ninhos: cada ninho empurra o trecho inteiro para um lado só */
-    const base=x=>y0+Math.sin(x*f+y0)*amp+Math.sin(x*f*2.7)*amp*.3;
     for(let v=0;v<4;v++) for(const n of S.nests){
       const lado=base(n.x)<n.y?-1:1, atual=pts.reduce((m,p)=>Math.abs(p.x-n.x)<Math.abs(m.x-n.x)?p:m).y, falta=larg/2+175-(atual-n.y)*lado;
       if(falta>0) for(const p of pts) p.y+=lado*falta*Math.exp(-(((p.x-n.x)/330)**2));
@@ -3033,14 +3034,15 @@ function montarMapa(){
       for(let k=0;k<7;k++) det.riscos.push({...em(R(),(R()-.5)*larg*.85),a:Math.atan2(dy,dx),l:6+R()*18,claro:R()<.5});
       if(R()<.16) det.folhas.push({...em(R(),(R()<.5?-1:1)*larg*(.24+R()*.16)),r:5+R()*7,a:R()*6,flor:R()<.25});
     }
-    rios.push({pts,larg,via,det});
+    rios.push({pts,larg,via,det,agua});
   }
-  const longeRio=(x,y,m)=>rios.every(r=>{ const d=r.larg/2+m, a=Math.max(0,Math.floor((x-d+60)/40)), b=Math.min(r.pts.length-1,Math.ceil((x+d+60)/40)); for(let i=a;i<=b;i++) if(Math.hypot(r.pts[i].x-x,r.pts[i].y-y)<=d) return false; return true; });
+  const longeRio=(x,y,m)=>rios.every(r=>{ const d=r.larg/2+m, a=Math.max(0,Math.floor((x-d-r.pts[0].x)/40)), b=Math.min(r.pts.length-1,Math.ceil((x+d-r.pts[0].x)/40)); for(let i=a;i<=b;i++) if(Math.hypot(r.pts[i].x-x,r.pts[i].y-y)<=d) return false; return true; });
   const coisas=[];
   for(let gy=60;gy<WH;gy+=185) for(let gx=60;gx<WW;gx+=185){
     const x=gx+(R()-.5)*150, y=gy+(R()-.5)*150, tipo=R()<.62?'m':'p', v=Math.floor(R()*4), k=.65+R()*.6;
     const molhado=tipo==='p'&&!longeRio(x,y,120);
     if(naPista(x,y)) continue;
+    if(tipo==='m'&&BIOMAS[bioma(x,y)].mato===0) continue;
     if(molhado||R()<.12||Math.hypot(x-NEST.x,(y-NEST.y)*1.2)<500||S.nests.some(n=>Math.hypot(n.x-x,n.y-y)<170)||!longeRio(x,y,62)) continue;
     coisas.push({x,y,tipo,v,k});
   }
@@ -3093,7 +3095,7 @@ function ladrilho(M,tx,ty){
     traco(L+10,'#7c6a46');
     for(const o of D.orla) if(dentro(o)) oval(g,o.x,o.y,o.r*.8,o.r*.66,'#6d603e');
     /* água: passa do raso esverdeado ao fundo escuro sem degraus */
-    const cores=AGUA[gelo?1:0];
+    const cores=!gelo&&r.agua?{oasis:[[120,200,190],[70,180,180],[40,155,170],[25,130,160],[15,105,140]],pantano:[[118,128,62],[96,108,48],[76,90,40],[60,74,34],[46,60,28]],escura:[[92,84,110],[68,60,92],[50,42,74],[36,30,58],[24,20,44]]}[r.agua]:AGUA[gelo?1:0];
     traco(L-6,'rgb('+cores[0]+')');
     for(let i=1;i<=24;i++){ const k=i/24*4, j=Math.min(3,Math.floor(k)), f=k-j;
       traco((L-6)*(1-i/28),'rgb('+cores[j].map((v,n)=>Math.round(v+(cores[j+1][n]-v)*f))+')'); }
@@ -3183,6 +3185,47 @@ function blocos(m){ const l=[];
   for(let i=Math.floor((S.cam.x-m)/TW);i*TW<S.cam.x+W/Z+m;i++) for(let j=Math.floor((S.cam.y-m)/TH);j*TH<S.cam.y+VH/Z+m;j++) l.push([i,j]);
   return l; }
 function noBloco(o,i,j){ if(o.bx===undefined){ o.bx=o.x; o.by=o.y; } o.x=i*TW+(i&1?TW-o.bx:o.bx); o.y=j*TH+(j&1?TH-o.by:o.by); }
+/* biomas: cada região tem um centro; as fronteiras são onduladas */
+const BIOMAS=[
+  {n:'🌳 Floresta',x:3400,y:6800,c:null},
+  {n:'🏜️ Deserto',x:15000,y:5500,c:'rgba(232,190,108,.72)',mato:0},
+  {n:'🐸 Pântano',x:5000,y:17000,c:'rgba(38,66,42,.6)',mato:1},
+  {n:'❄️ Neve',x:25000,y:4500,c:'rgba(236,244,252,.8)',mato:0},
+  {n:'🍂 Bosque de outono',x:15500,y:15500,c:'rgba(176,86,30,.45)',mato:1},
+  {n:'🌋 Terra vulcânica',x:25500,y:18500,c:'rgba(34,22,24,.72)',mato:0},
+  {n:'🌸 Campo florido',x:14000,y:24000,c:'rgba(104,168,62,.48)',mato:1}];
+function bioma(x,y){
+  x+=Math.sin(y*.0011)*900+Math.sin(y*.0037)*300; y+=Math.sin(x*.0009)*900+Math.sin(x*.0031)*300;
+  let m=0,d=1e18; BIOMAS.forEach((b,i)=>{ const q=(x-b.x)**2+(y-b.y)**2; if(q<d){ d=q; m=i; } }); return m;
+}
+let tinta=null, biomaVisto=0;
+function drawBiomas(){
+  const P=100;
+  if(!tinta){ tinta=document.createElement('canvas'); tinta.width=WW/P; tinta.height=WH/P; const g=tinta.getContext('2d');
+    for(let i=0;i<WW/P;i++) for(let j=0;j<WH/P;j++){ const c=BIOMAS[bioma(i*P+50,j*P+50)].c; if(c){ g.fillStyle=c; g.fillRect(i,j,1,1); } } }
+  ctx.drawImage(tinta,0,0,WW,WH);
+  const C=130, x1=S.cam.x+W/Z+C, y1=S.cam.y+VH/Z+C;
+  for(let i=Math.floor(S.cam.x/C)-1;i*C<x1;i++) for(let j=Math.floor(S.cam.y/C)-1;j*C<y1;j++){
+    let s=(Math.imul(i,73856093)^Math.imul(j,19349663))>>>0; const R=()=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296;
+    R(); const x=(i+R())*C, y=(j+R())*C, b=bioma(x,y), k=.7+R()*.7;
+    if(!b||R()<.3) continue;
+    ctx.save(); ctx.translate(x,y); ctx.scale(k,k);
+    if(b===1){ if(R()<.35){ oval(ctx,8,20,20,6,'rgba(60,35,10,.3)'); oval(ctx,0,0,9,24,'#4f8a4a'); oval(ctx,-14,-4,5,11,'#458043'); oval(ctx,14,4,5,11,'#458043'); oval(ctx,-9,5,7,4,'#458043'); oval(ctx,9,12,7,4,'#458043'); oval(ctx,0,-25,4,3,'#f472b6'); }
+      else for(let n=0;n<3;n++) line2(ctx,'rgba(150,105,45,.45)',3,-45,n*14,45,n*14-8); }
+    else if(b===2){ oval(ctx,0,0,38,18,'rgba(30,52,36,.85)'); oval(ctx,8,-2,9,5,'#5d8a3c');
+      for(let n=0;n<5;n++){ const px=-30+n*7; line2(ctx,'#7c8f45',2,px,6,px+3,-22-n%3*7); oval(ctx,px+3,-24-n%3*7,2.5,6,'#6b4423'); } }
+    else if(b===3){ oval(ctx,4,8,30,12,'rgba(90,120,160,.25)'); oval(ctx,0,0,28,14,'#f8fbff');
+      if(R()<.35) for(let n=0;n<3;n++){ ctx.fillStyle=n%2?'#2f5d50':'#264c42'; ctx.beginPath(); ctx.moveTo(-18+n*4,-n*13); ctx.lineTo(0,-28-n*13); ctx.lineTo(18-n*4,-n*13); ctx.fill(); } }
+    else if(b===4){ for(let n=0;n<9;n++) oval(ctx,(R()-.5)*80,(R()-.5)*60,7,4,['#c2410c','#d97706','#991b1b','#eab308'][n%4],R()*6); }
+    else if(b===5){ if(R()<.4){ oval(ctx,0,0,22,13,'#1c1517'); oval(ctx,0,-2,11,6,'#f97316'); oval(ctx,0,-2,5,3,'#fde047'); }
+      else { line2(ctx,'#ea580c',3,-35,-8,-8,5); line2(ctx,'#ea580c',2,-8,5,28,-4); oval(ctx,20,14,13,9,'#292023'); } }
+    else for(let n=0;n<6;n++){ const px=(R()-.5)*90, py=(R()-.5)*70, cor=['#f472b6','#fde047','#c084fc','#ffffff'][n%4];
+      for(let p=0;p<5;p++) oval(ctx,px+Math.cos(p*1.256)*5,py+Math.sin(p*1.256)*5,4,4,cor); oval(ctx,px,py,3,3,'#f59e0b'); }
+    ctx.restore();
+  }
+  const atual=bioma(S.cam.x+W/Z/2,S.cam.y+VH/Z/2);
+  if(atual!==biomaVisto){ biomaVisto=atual; msg(BIOMAS[atual].n); }
+}
 function drawField(){
   marcarLuta();
   const g=getGround(S.season);
@@ -3195,6 +3238,7 @@ function drawField(){
     if(j&1){ ctx.translate(0,TH); ctx.scale(1,-1); }
     ctx.drawImage(g,-1,-1,TW+2,TH+2); ctx.restore(); }
   ctx.save(); ctx.scale(Z,Z); ctx.translate(-S.cam.x+tx,-S.cam.y+ty);
+  drawBiomas();
   fisicaMato(); drawGrass();
   if(S.season===3){ ctx.fillStyle='rgba(238,244,250,.15)'; ctx.fillRect(S.cam.x,S.cam.y,W/Z,VH/Z); }
   for(const p of S.puddles) drawPuddle(p);
@@ -4834,6 +4878,7 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'6.4',itens:['🏞️ Sete biomas pelo mapa e rios com curvas, larguras e cores diferentes.']},
   {v:'6.3',itens:['🗺️ Mapa 10 vezes maior, com mais rios e muito mais ninhos inimigos para explorar.']},
   {v:'6.2',itens:['🌪️ No vendaval o mato chicoteia, o vento carrega formigas e elas correm para se esconder nas moitas, pedras e no ninho.']},
   {v:'6.1',itens:['🌋 No terremoto agora o chão treme junto com todo o mapa.']},
