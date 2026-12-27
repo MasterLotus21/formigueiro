@@ -3359,7 +3359,7 @@ function abrirMapa(){
   /* vai até o ponto da tela; fora do mapa, só volta para onde estava */
   const irPara=(tx,ty)=>{ if(fechando) return; const r=c.getBoundingClientRect(), x=(tx-r.left)/r.width*WW, y=(ty-r.top)/r.height*WH;
     if(x<0||y<0||x>WW||y>WH) return sair();
-    origem(x,y); sair(()=>{ S.seguir=S.seguirCorrida=false; Z=.8; S.cam={x:clamp(x-W/Z/2,0,WW-W/Z),y:clamp(y-VH/Z/2,0,WH-VH/Z)}; setWar(); }); };
+    origem(x,y); sair(()=>{ S.seguir=S.seguirCorrida=false; Z=.35; S.cam={x:clamp(x-W/Z/2,0,WW-W/Z),y:clamp(y-VH/Z/2,0,WH-VH/Z)}; setWar(); }); };
   const toques=new Map(); let inicio=0, pincou=false;
   const par=()=>{ const [p,q]=[...toques.values()]; return {d:Math.hypot(p.x-q.x,p.y-q.y),x:(p.x+q.x)/2,y:(p.y+q.y)/2}; };
   tela.onpointerdown=ev=>{ if(!toques.size) pincou=false; toques.set(ev.pointerId,{x:ev.clientX,y:ev.clientY}); if(toques.size===2){ inicio=par().d; pincou=true; } };
@@ -5043,6 +5043,7 @@ setInterval(()=>{ const perto=!aberto&&S&&S.mode==='field'&&!S.over&&(S.seguirCo
    A CADA ATUALIZAÇÃO: coloque um bloco novo NO TOPO da lista, com um número de versão maior.
    A janela aparece sozinha uma vez para cada jogador. */
 const NOVIDADES=[
+  {v:'7.1',itens:['🦅 Ao voltar do mapa, a câmera fica na altura máxima.']},
   {v:'7.0',itens:['🤏 No mapa, abra dois dedos para voltar ao jogo, sem botão.']},
   {v:'6.9',itens:['✨ Mapa mais bonito, com entrada e saída suaves.']},
   {v:'6.8',itens:['🗺️ Mais zoom para afastar e um mapa completo: toque num lugar para ir até lá.']},
